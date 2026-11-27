@@ -1,0 +1,18 @@
+# .NET (Backend)
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Node.js (Frontend)
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+
+# Логи и окружение
+*.log
+.env
+.env.local
