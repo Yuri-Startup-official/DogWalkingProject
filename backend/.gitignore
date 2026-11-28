@@ -1,18 +1,9 @@
-# .NET (Backend)
+# Скомпилированные файлы
 bin/
 obj/
+
+# Настройки IDE (Rider, Visual Studio)
+.idea/
+.vs/
 *.user
 *.suo
-.vs/
-
-# Node.js (Frontend)
-node_modules/
-dist/
-dist-ssr/
-*.local
-.vite/
-
-# Логи и окружение
-*.log
-.env
-.env.local
