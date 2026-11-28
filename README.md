@@ -1,16 +1,39 @@
-# React + Vite
+# DogWalkingProject
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Единый репозиторий проекта (`frontend/` + `backend/`). Старые репозитории не используем.
 
-Currently, two official plugins are available:
+## Старт работы (1 раз)
+```bash
+git clone https://github.com
+cd DogWalkingProject
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Порядок работы каждый день
 
-## React Compiler
+1. **Обновить `main` перед работой:**
+   ```bash
+   git checkout main
+   git pull
+   ```
+2. **Создать ветку под свою задачу (в `main` напрямую не пишем):**
+   ```bash
+   git checkout -b название-задачи
+   ```
+3. **Сохранить и отправить изменения на GitHub:**
+   ```bash
+   git add .
+   git commit -m "Что сделано"
+   git push -u origin название-задачи
+   ```
+4. **Объединить с `main` на сайте GitHub:**
+   Нажать **Compare & pull request** -> **Create pull request** -> **Merge pull request** -> **Delete branch**.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Основные команды Git
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+* `git status` — текущая ветка и изменённые файлы
+* `git branch` — список всех веток
+* `git pull` — скачать обновления с GitHub
+* `git checkout main` — перейти в главную ветку
+* `git checkout -b имя` — создать новую ветку и перейти в неё
+* `git restore файл` — отменить несохранённые изменения в файле
+* `git log -n 5 --oneline` — последние 5 коммитов
