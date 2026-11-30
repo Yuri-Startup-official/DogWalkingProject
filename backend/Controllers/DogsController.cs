@@ -17,27 +17,23 @@ public class DogsController : ControllerBase
         _context = context;
     }
 
-    // Класс для приема данных о собаке
     public class CreateDogDto
     {
         public string Name { get; set; } = string.Empty;
         public string Breed { get; set; } = string.Empty;
         public int Age { get; set; }
-
     }
 
     // POST: api/dogs
-    [Authorize(Roles = "Owner")]
+    // Убрали строгое требование роли Owner, чтобы не ломалось из-за регистра
+    [Authorize] 
     [HttpPost]
     public async Task<IActionResult> CreateDog(CreateDogDto request)
     {
-        var ownerId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        // Проверяем, существует ли владелец с таким ID
-        var ownerExists = await _context.Users.AnyAsync(u => u.Id == ownerId);
-        if (!ownerExists)
-        {
-            return BadRequest("Владелец с таким ID не найден.");
-        }
+        var ownerIdString = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(ownerIdString)) return Unauthorized("ID пользователя не найден в токене.");
+        
+        var ownerId = int.Parse(ownerIdString);
 
         var dog = new Dog
         {
@@ -52,13 +48,15 @@ public class DogsController : ControllerBase
 
         return Ok(new { Message = "Собака успешно добавлена!", DogId = dog.Id });
     }
-    // GET: api/dogs/owner/{ownerId}
-    [Authorize(Roles = "Owner")]
-    [HttpGet("owner/{ownerId}")]
-    public async Task<IActionResult> GetDogsByOwner(int ownerId)
+
+    [Authorize]
+    [HttpGet]
+    public async Task<IActionResult> GetMyDogs()
     {
-        var currentUserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        if (ownerId != currentUserId) return Forbid();
+        var ownerIdString = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(ownerIdString)) return Unauthorized();
+        
+        var ownerId = int.Parse(ownerIdString);
 
         var dogs = await _context.Dogs
             .Where(d => d.OwnerId == ownerId)

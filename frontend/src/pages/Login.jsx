@@ -1,14 +1,19 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import apiClient, { setAccessToken } from '../api/client';
+import { useAuth } from '../api/context/AuthContext';
 
-export default function Login({ onAuthenticated }) {
+export default function Login() {
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('Owner');
+  const [role, setRole] = useState('owner');
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  const { login } = useAuth();
+  const navigate = useNavigate();
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -16,17 +21,28 @@ export default function Login({ onAuthenticated }) {
     setIsLoading(true);
     try {
       if (isRegister) {
-        const response = await apiClient.post('/Users/register', { name, email, password, role });
+        const response = await apiClient.post('/Users/register', { name, email, password, role: role === 'owner' ? 'Owner' : 'Walker' });
         setMessage(response.data.message || 'Аккаунт создан. Теперь можно войти.');
         setIsRegister(false);
       } else {
         const response = await apiClient.post('/Users/login', { email, password });
-        setAccessToken(response.data.accessToken);
-        onAuthenticated?.(response.data.user);
+        const token = response.data.accessToken || response.data.token;
+        const user = response.data.user || { name: name || 'Пользователь', email: email, role: role };
+
+        if (!token) {
+          setMessage('Ошибка: сервер не вернул токен.');
+          return;
+        }
+
+        setAccessToken(token);
+        login(user, token);
+        
+        const userRole = user?.role?.toLowerCase();
+        navigate(userRole === 'walker' ? '/walker' : '/owner', { replace: true });
       }
     } catch (error) {
       const serverMessage = error.response?.data;
-      setMessage(typeof serverMessage === 'string' ? serverMessage : 'Не удалось связаться с сервером. Попробуйте ещё раз.');
+      setMessage(typeof serverMessage === 'string' ? serverMessage : 'Не удалось связаться с сервером.');
     } finally {
       setIsLoading(false);
     }
@@ -51,14 +67,32 @@ export default function Login({ onAuthenticated }) {
           <h2>{isRegister ? 'Присоединяйтесь' : 'Войти в аккаунт'}</h2>
           <p className="auth-intro">{isRegister ? 'Создайте защищённый профиль, чтобы начать.' : 'Введите данные, чтобы продолжить.'}</p>
           {message && <div className={`auth-message ${/не удалось|ошибка|неверный|уже существует/i.test(message) ? 'error' : ''}`} role="status">{message}</div>}
+          
           <form onSubmit={handleSubmit} className="auth-form">
             {isRegister && <label>Ваше имя<input type="text" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" placeholder="Например, Анна" required /></label>}
             <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="you@example.com" required /></label>
             <label>Пароль<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={isRegister ? 'new-password' : 'current-password'} minLength={isRegister ? 8 : undefined} placeholder={isRegister ? 'Не менее 8 символов' : 'Введите пароль'} required /></label>
-            {isRegister && <label>Как вы будете пользоваться сервисом?<select value={role} onChange={(event) => setRole(event.target.value)}><option value="Owner">Я владелец собаки</option><option value="Walker">Я исполнитель</option></select></label>}
-            <button className="auth-submit" type="submit" disabled={isLoading}>{isLoading ? 'Подождите…' : isRegister ? 'Создать аккаунт' : 'Войти'}<span>→</span></button>
+            
+            {isRegister && (
+              <label>Как вы будете пользоваться сервисом?
+                <select value={role} onChange={(event) => setRole(event.target.value)}>
+                  <option value="owner">Я владелец собаки</option>
+                  <option value="walker">Я исполнитель</option>
+                </select>
+              </label>
+            )}
+            
+            <button className="auth-submit" type="submit" disabled={isLoading}>
+              {isLoading ? 'Подождите…' : isRegister ? 'Создать аккаунт' : 'Войти'}<span>→</span>
+            </button>
           </form>
-          <div className="auth-switch">{isRegister ? 'Уже есть аккаунт?' : 'Впервые здесь?'} <button onClick={() => { setIsRegister(!isRegister); setMessage(''); }}>{isRegister ? 'Войти' : 'Создать аккаунт'}</button></div>
+          
+          <div className="auth-switch">
+            {isRegister ? 'Уже есть аккаунт?' : 'Впервые здесь?'} 
+            <button onClick={() => { setIsRegister(!isRegister); setMessage(''); }}>
+              {isRegister ? 'Войти' : 'Создать аккаунт'}
+            </button>
+          </div>
           <p className="auth-legal">Продолжая, вы соглашаетесь с правилами сервиса и политикой конфиденциальности.</p>
         </div>
       </section>

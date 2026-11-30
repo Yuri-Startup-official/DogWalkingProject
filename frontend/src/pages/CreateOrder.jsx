@@ -11,11 +11,11 @@ export default function CreateOrder() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
+    useEffect(() => {
     const fetchDogs = async () => {
       try {
-        if (!user?.publicId) return;
-        const { data } = await apiClient.get(`/Dogs/owner/${user.publicId}`);
+        // Используем новый маршрут, который сам берет ID из токена
+        const { data } = await apiClient.get('/Dogs'); 
         setDogs(data);
       } catch (err) {
         setError('Не удалось загрузить список питомцев.');
@@ -25,8 +25,8 @@ export default function CreateOrder() {
       }
     };
     fetchDogs();
-  }, [user]);
-
+  }, []);
+  
   const handleOrderSubmit = async (orderData) => {
     setError('');
     try {
