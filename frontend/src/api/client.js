@@ -1,3 +1,4 @@
+// frontend/src/api/client.js
 import axios from 'axios';
 
 let accessToken = null;
@@ -14,6 +15,7 @@ const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
+    // Берем токен либо из переменной (если использовано setAccessToken), либо из localStorage
     const token = accessToken || localStorage.getItem('accessToken');
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
@@ -28,9 +30,11 @@ apiClient.interceptors.response.use(
             accessToken = null;
             localStorage.removeItem('accessToken');
             localStorage.removeItem('user');
+            localStorage.removeItem('authUser');
         }
         return Promise.reject(error);
     }
 );
 
 export default apiClient;
+
