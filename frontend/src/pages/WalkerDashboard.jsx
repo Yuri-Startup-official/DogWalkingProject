@@ -1,49 +1,65 @@
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import apiClient from '../api/client';
 import { useAuth } from '../api/context/AuthContext';
+import { MapPage } from '../components/MapPage';
 
 export default function WalkerDashboard() {
   const { user } = useAuth();
-  const [availableOrders, setAvailableOrders] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [responses, setResponses] = useState([]); 
 
-  const fetchOrders = () => {
-    apiClient.get('/orders/available')
-      .then(res => setAvailableOrders(res.data))
-      .catch(err => console.error(err));
+  // Преобразование данных для карты
+  const toViewOrder = (order) => {
+    return {
+      id: order.id,
+      dog: order.dog?.name || 'Собака',
+      detail: [order.dog?.breed, order.dog?.age ? `${order.dog.age} лет` : null].filter(Boolean).join(' · '),
+      service: order.serviceType === 'Boarding' ? 'Передержка' : 'Выгул',
+      area: order.area,
+      date: new Date(order.startAt).toLocaleString('ru-RU'),
+      price: 'По договорённости',
+      note: order.description,
+      position: [30 + Math.random() * 40, 30 + Math.random() * 40], 
+      state: order.status,
+    };
   };
 
-  useEffect(() => { fetchOrders(); }, []);
-
-  const handleAccept = async (orderId) => {
+  const fetchOrders = async () => {
     try {
-      // Выгульщик берет заказ (передаем его ID)
-      await apiClient.post(`/orders/${orderId}/accept`, { walkerId: user.id });
-      alert('Вы приняли заказ!');
-      fetchOrders(); // Обновляем список
+      const { data } = await apiClient.get('/Orders/available');
+      const mapped = data.map(toViewOrder);
+      setOrders(mapped);
+      if (mapped.length > 0) setSelectedId(mapped[0].id);
     } catch (err) {
-      alert('Не удалось взять заказ.');
+      console.error('Ошибка загрузки доступных заказов', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchOrders();
+  }, []);
+
+  const handleRespond = async (order) => {
+    try {
+      await apiClient.post(`/Orders/${order.id}/applications`);
+      setResponses((prev) => [...prev, order.id]);
+      alert('Отклик отправлен!');
+    } catch (err) {
+      alert('Не удалось отправить отклик');
     }
   };
 
   return (
-    <div style={{ padding: '20px' }}>
-      <h1>Кабинет Выгульщика</h1>
-      <p>Добро пожаловать, {user.name}!</p>
-
-      <h2>Доступные заказы</h2>
-      {availableOrders.length === 0 ? <p>Свободных заказов пока нет.</p> : (
-        <div style={{ display: 'grid', gap: '10px' }}>
-          {availableOrders.map(o => (
-            <div key={o.id} style={{ border: '1px solid #ccc', padding: '15px', borderRadius: '5px', background: '#f9f9f9' }}>
-              <p><strong>Услуга:</strong> {o.serviceType}</p>
-              <p><strong>Дата:</strong> {new Date(o.startDate).toLocaleString()}</p>
-              <button onClick={() => handleAccept(o.id)} style={{ padding: '8px 15px', background: '#4CAF50', color: 'white', border: 'none', cursor: 'pointer' }}>
-                Принять заказ
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+    <div>
+      <MapPage
+        role="walker"
+        orders={orders}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        onRespond={handleRespond}
+        responses={responses}
+      />
     </div>
   );
 }

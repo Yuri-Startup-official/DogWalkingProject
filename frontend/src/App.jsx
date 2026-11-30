@@ -1,55 +1,111 @@
-import { Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
+//чистая версия с роутингом
+import MyOrders from './pages/MyOrders';
+import { Routes, Route, Navigate, NavLink, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from './api/context/AuthContext';
+import { Icon } from './components/Icon';
 import Login from './pages/Login';
-import Register from './pages/Register';
 import MyPets from './pages/MyPets';
 import CreateOrder from './pages/CreateOrder';
 import OwnerDashboard from './pages/OwnerDashboard';
 import WalkerDashboard from './pages/WalkerDashboard';
+import Profile from './pages/Profile';
+import './App.css';
 
-function RequireAuth({ children }) {
+// Защита роутов
+function RequireAuth() {
   const { isAuthenticated, loading } = useAuth();
-  if (loading) return <div>Загрузка...</div>;
+  if (loading) return <div style={{ padding: '20px' }}>Загрузка...</div>;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  return children;
+  return <Outlet />;
 }
 
-// Меню
-function Navbar() {
+// Каркас для авторизованных пользователей (Сайдбар + Шапка)
+function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  if (!user) return null;
+  const isOwner = user?.role?.toLowerCase() === 'owner';
+
+  const ownerNav = [
+    { path: '/owner', label: 'Карта', icon: 'map' },
+    { path: '/pets', label: 'Мои собаки', icon: 'paw' },
+    { path: '/create-order', label: 'Создать заказ', icon: 'plus' },
+    { path: '/profile', label: 'Профиль', icon: 'user' }, 
+  ];
+  
+  const walkerNav = [
+    { path: '/walker', label: 'Карта заказов', icon: 'map' },
+     { path: '/profile', label: 'Профиль', icon: 'user' },
+  ];
+
+  const nav = isOwner ? ownerNav : walkerNav;
 
   return (
-    <nav style={{ padding: '15px', background: '#333', color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <Link to={user.role === 'owner' ? '/owner' : '/walker'} style={{ color: 'white', textDecoration: 'none', fontWeight: 'bold' }}>
-        DogWalking App
-      </Link>
-      <div>
-        <span style={{ marginRight: '15px' }}>{user.name} ({user.role})</span>
-        <button onClick={() => { logout(); navigate('/login'); }} style={{ padding: '5px 10px', cursor: 'pointer' }}>Выйти</button>
-      </div>
-    </nav>
+    <div className="app-shell">
+      <aside className="sidebar">
+        <a className="brand" href="/" onClick={(e) => { e.preventDefault(); navigate(isOwner ? '/owner' : '/walker'); }}>
+          <span className="brand-mark"><Icon name="paw" size={22} /></span>
+          <span>dogwalking<small>ЗАБОТА РЯДОМ</small></span>
+        </a>
+        <div className="sidebar-label">МЕНЮ</div>
+        <nav className="side-nav">
+          {nav.map((item) => (
+            <NavLink key={item.path} to={item.path} className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
+              <Icon name={item.icon} />
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <button className="nav-item logout-item" onClick={() => { logout(); navigate('/login'); }}>
+            <Icon name="logout" />
+            <span>Выйти</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <div className="breadcrumbs">
+            <span>Рабочее пространство</span>
+            <span>/</span>
+            <strong>{isOwner ? 'Владелец' : 'Выгульщик'}</strong>
+          </div>
+          <div className="topbar-right">
+            <div className="user-chip">
+              <div className="mini-avatar">{user?.name?.[0] || 'U'}</div>
+              <div>
+                <strong>{user?.name || 'Пользователь'}</strong>
+                <span>{isOwner ? 'Владелец' : 'Исполнитель'}</span>
+              </div>
+            </div>
+          </div>
+        </header>
+        <div className="workspace">
+          <Outlet /> 
+        </div>
+      </main>
+    </div>
   );
 }
 
 export default function App() {
   return (
-    <>
-      <Navbar />
-      <Routes>
-        <Route path="/" element={<Navigate to="/login" replace />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        
-        {/* Страницы владельца */}
-        <Route path="/owner" element={<RequireAuth><OwnerDashboard /></RequireAuth>} />
-        <Route path="/pets" element={<RequireAuth><MyPets /></RequireAuth>} />
-        <Route path="/create-order" element={<RequireAuth><CreateOrder /></RequireAuth>} />
-        
-        {/* Страница выгульщика */}
-        <Route path="/walker" element={<RequireAuth><WalkerDashboard /></RequireAuth>} />
-      </Routes>
-    </>
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/" element={<Navigate to="/login" replace />} />
+
+      <Route element={<RequireAuth />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="/owner" element={<OwnerDashboard />} />
+          <Route path="/pets" element={<MyPets />} />
+          <Route path="/create-order" element={<CreateOrder />} />
+          <Route path="/walker" element={<WalkerDashboard />} />
+          <Route path="/profile" element={<Profile />} /> 
+          <Route path="/orders" element={<MyOrders />} />
+        </Route>
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

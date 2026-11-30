@@ -11,17 +11,15 @@ export default function MyPets() {
   const [error, setError] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // Выносим загрузку в отдельную функцию, чтобы вызывать после добавления
-  const fetchPets = async () => {
-    if (!user?.publicId) return;
+    const fetchPets = async () => {
     try {
       setIsLoading(true);
-      // Бэкенд ожидает publicId владельца
-      const { data } = await apiClient.get(`/Dogs/owner/${user.publicId}`);
+      setError('');
+      const { data } = await apiClient.get('/Dogs'); 
       setPets(data);
     } catch (err) {
-      setError('Не удалось загрузить список питомцев.');
       console.error(err);
+      setError('Не удалось загрузить питомцев.');
     } finally {
       setIsLoading(false);
     }
@@ -31,48 +29,63 @@ export default function MyPets() {
     fetchPets();
   }, [user]);
 
-  const handleAddPet = async (dogData) => {
-    setError('');
+    const handleAddPet = async (dogData) => {
     try {
-      // Данные приходят из модалки: { name, breed, age }
-      await apiClient.post('/Dogs', dogData);
+      const payload = { ...dogData, ownerPublicId: user?.publicId };
+      await apiClient.post('/Dogs', payload);
+      
       setIsModalOpen(false); 
       fetchPets(); 
     } catch (err) {
-      setError('Ошибка при добавлении питомца.');
-      console.error(err);
+      console.error(err.response?.data || err);
+      alert('Ошибка при добавлении питомца.');
     }
   };
 
-  if (isLoading && pets.length === 0) return <div style={{ padding: '20px' }}>Загрузка питомцев...</div>;
-
   return (
-    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-        <h1>Мои питомцы</h1>
-        <button 
-          onClick={() => setIsModalOpen(true)}
-          style={{ padding: '10px 15px', background: '#2196F3', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
-        >
-          <Icon name="plus" size={16} /> Добавить питомца
+    <div>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">ЗАБОТА С ХАРАКТЕРОМ</p>
+          <h1>Мои собаки</h1>
+          <p className="page-subtitle">Важные детали помогают исполнителю лучше подготовиться.</p>
+        </div>
+        <button className="button button-primary" onClick={() => setIsModalOpen(true)}>
+          <Icon name="plus" size={17} /> Добавить собаку
         </button>
       </div>
-      
-      {error && <p style={{ color: 'red' }}>{error}</p>}
 
-      <div style={{ display: 'grid', gap: '15px', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}>
-        {pets.length === 0 ? (
-          <p>У вас пока нет добавленных питомцев.</p>
-        ) : (
-          pets.map((pet) => (
-            <div key={pet.id} style={{ border: '1px solid #eee', padding: '15px', borderRadius: '8px', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
-              <h3 style={{ margin: '0 0 10px 0', color: '#333' }}>{pet.name}</h3>
-              <p style={{ margin: '5px 0', color: '#666' }}><strong>Порода:</strong> {pet.breed || 'Не указана'}</p>
-              <p style={{ margin: '5px 0', color: '#666' }}><strong>Возраст:</strong> {pet.age} г.</p>
-            </div>
-          ))
-        )}
-      </div>
+      {error && <div className="load-error">{error}</div>}
+      
+      {isLoading ? (
+        <div style={{ padding: '40px', textAlign: 'center', color: '#8a948b' }}>Загрузка питомцев...</div>
+      ) : pets.length === 0 ? (
+        <div className="placeholder-card">
+          <div className="placeholder-icon"><Icon name="paw" size={24} /></div>
+          <h2>Добавьте первую собаку</h2>
+          <p>Карточка собаки понадобится при создании заказа.</p>
+          <button className="button button-primary" onClick={() => setIsModalOpen(true)}>
+            <Icon name="plus" size={17} /> Добавить собаку
+          </button>
+        </div>
+      ) : (
+        <div className="dog-grid">
+          {pets.map((dog, index) => (
+            <article className="pet-card" key={dog.id}>
+              <div className={`pet-photo ${index % 2 ? 'avatar-green' : 'avatar-peach'}`}>
+                <span>🐕</span>
+              </div>
+              <div className="pet-info">
+                <div>
+                  <h2>{dog.name}</h2>
+                  <span>{dog.breed || 'Порода не указана'}{dog.age ? ` · ${dog.age} лет` : ''}</span>
+                </div>
+                <div className="pet-tags"><span>Карточка собаки</span></div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
 
       {isModalOpen && (
         <CreateDogModal 

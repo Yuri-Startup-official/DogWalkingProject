@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 :root {
   --ink: #24312a;
   --muted: #818a81;

@@ -79,8 +79,8 @@ public class UsersController : ControllerBase
         var user = new User
         {
             Name = request.Name.Trim(),
-            Email = email,
-            Role = role
+            Email = request.Email,
+            Role = request.Role
         };
         user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
 

@@ -64,6 +64,15 @@ namespace DogWalkingApp.Api.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("CancelReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -86,19 +95,45 @@ namespace DogWalkingApp.Api.Migrations
                     b.Property<int>("OwnerId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PaymentIntentId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PaymentStatus")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("PlatformFee")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ReportText")
                         .HasColumnType("text");
 
                     b.Property<string>("ServiceType")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int?>("SitterId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("StartAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("TotalPrice")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("WalkerId")
                         .HasColumnType("integer");
@@ -108,6 +143,8 @@ namespace DogWalkingApp.Api.Migrations
                     b.HasIndex("DogId");
 
                     b.HasIndex("OwnerId");
+
+                    b.HasIndex("SitterId");
 
                     b.HasIndex("WalkerId");
 
@@ -233,6 +270,10 @@ namespace DogWalkingApp.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("DogWalkingApp.Api.Models.User", "Sitter")
+                        .WithMany()
+                        .HasForeignKey("SitterId");
+
                     b.HasOne("DogWalkingApp.Api.Models.User", "Walker")
                         .WithMany()
                         .HasForeignKey("WalkerId");
@@ -240,6 +281,8 @@ namespace DogWalkingApp.Api.Migrations
                     b.Navigation("Dog");
 
                     b.Navigation("Owner");
+
+                    b.Navigation("Sitter");
 
                     b.Navigation("Walker");
                 });
