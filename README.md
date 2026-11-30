@@ -103,7 +103,8 @@ cd DogWalkingProject
    ```
 
 4. **Объединить с `main` на сайте GitHub:**
-   Нажать **Compare & pull request** -> **Create pull request** -> **Merge pull request**
+   Нажать **Compare & pull request** -> **Create pull request** -> **Merge pull request** -> **Delete branch**.
+
 
 ## Основные команды Git
 
