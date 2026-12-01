@@ -317,6 +317,38 @@ public class OrdersController : ControllerBase
         return NoContent();
     }
 
+    [Authorize(Roles = "Owner,Walker")] 
+    [HttpPut("{orderId:int}/cancel")]
+    public async Task<IActionResult> CancelOrder(int orderId)
+    {
+        var userId = CurrentUserId;
+        var isOwner = User.IsInRole("Owner");
+        var order = await _context.Orders.FirstOrDefaultAsync(o => o.Id == orderId);
+        
+        if (order == null) return NotFound("Заказ не найден.");
+
+        if (isOwner)
+        {
+            if (order.OwnerId != userId) return Forbid();
+            if (order.Status == "Completed" || order.Status == "Cancelled") 
+                return BadRequest("Нельзя отменить завершенный заказ.");
+            
+            order.Status = "Cancelled";
+        }
+        else
+        {
+            if (order.WalkerId != userId) return Forbid();
+            if (order.Status != "Assigned" && order.Status != "InProgress") 
+                return BadRequest("Вы не можете отменить этот заказ.");
+            
+            order.WalkerId = null;
+            order.Status = "Pending"; 
+        }
+        
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     private static OrderListDto ToOrderListDto(Order order, bool revealLocation, string? applicationStatus)

@@ -17,7 +17,7 @@ export default function WalkerDashboard() {
       detail: [order.dog?.breed, order.dog?.age ? `${order.dog.age} лет` : null].filter(Boolean).join(' · '),
       service: order.serviceType === 'Boarding' ? 'Передержка' : 'Выгул',
       area: order.area,
-      date: new Date(order.startAt).toLocaleString('ru-RU'),
+      date: order.startAt ? new Date(order.startAt).toLocaleString('ru-RU') : 'Дата не указана',
       price: 'По договорённости',
       note: order.description,
       position: [30 + Math.random() * 40, 30 + Math.random() * 40], 
@@ -25,10 +25,11 @@ export default function WalkerDashboard() {
     };
   };
 
-  const fetchOrders = async () => {
+    const fetchOrders = async () => {
     try {
       const { data } = await apiClient.get('/Orders/available');
-      const mapped = data.map(toViewOrder);
+      const pendingOrders = data.filter(order => order.status === 'Pending');
+      const mapped = pendingOrders.map(toViewOrder);
       setOrders(mapped);
       if (mapped.length > 0) setSelectedId(mapped[0].id);
     } catch (err) {
@@ -40,13 +41,18 @@ export default function WalkerDashboard() {
     fetchOrders();
   }, []);
 
-  const handleRespond = async (order) => {
+    const handleRespond = async (order) => {
     try {
       await apiClient.post(`/Orders/${order.id}/applications`);
-      setResponses((prev) => [...prev, order.id]);
-      alert('Отклик отправлен!');
+      setResponses((prev) => [...prev, order.id]); 
+      alert('Отклик успешно отправлен!');
     } catch (err) {
-      alert('Не удалось отправить отклик');
+      if (err.response?.status === 409) {
+        alert(err.response?.data || 'Вы уже откликнулись на этот заказ.');
+        setResponses((prev) => [...prev, order.id]);
+      } else {
+        alert('Не удалось отправить отклик.');
+      }
     }
   };
 

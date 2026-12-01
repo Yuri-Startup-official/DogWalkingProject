@@ -21,12 +21,16 @@ export function OrderCard({ order, role, selected, onClick, onRespond, onReview,
       </div>
       <div className="order-meta">
         <span><Icon name="pin" size={14} />{order.area}</span>
-        <span><Icon name="calendar" size={14} />{order.date}</span>
+        <span><Icon name="calendar" size={14} />{order.date}</span> 
       </div>
       <p className="order-note">{order.note}</p>
       
       {role === 'walker' ? (
-        <button className={`button ${responded ? 'button-soft' : 'button-primary'} button-full`} onClick={(event) => { event.stopPropagation(); onRespond(order); }}>
+        <button 
+          className={`button ${responded ? 'button-soft' : 'button-primary'} button-full`} 
+          onClick={(event) => { event.stopPropagation(); onRespond(order); }}
+          disabled={responded}
+        >
           {responded ? <><Icon name="check" size={16} /> Отклик отправлен</> : <>Откликнуться <Icon name="arrow" size={16} /></>}
         </button>
       ) : (
