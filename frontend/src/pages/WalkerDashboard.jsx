@@ -2,12 +2,14 @@ import { useState, useEffect } from 'react';
 import apiClient from '../api/client';
 import { useAuth } from '../api/context/AuthContext';
 import { MapPage } from '../components/MapPage';
+import { useToast } from '../App';
 
 export default function WalkerDashboard() {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [responses, setResponses] = useState([]); 
+  const showToast = useToast();
 
   // Преобразование данных для карты
   const toViewOrder = (order) => {
@@ -45,13 +47,13 @@ export default function WalkerDashboard() {
     try {
       await apiClient.post(`/Orders/${order.id}/applications`);
       setResponses((prev) => [...prev, order.id]); 
-      alert('Отклик успешно отправлен!');
+      showToast('Отклик успешно отправлен!');
     } catch (err) {
       if (err.response?.status === 409) {
-        alert(err.response?.data || 'Вы уже откликнулись на этот заказ.');
+        showToast(err.response?.data || 'Вы уже откликнулись на этот заказ.', 'error');
         setResponses((prev) => [...prev, order.id]);
       } else {
-        alert('Не удалось отправить отклик.');
+        showToast('Не удалось отправить отклик.', 'error');
       }
     }
   };

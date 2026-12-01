@@ -1,4 +1,6 @@
 //чистая версия с роутингом
+import { createContext, useContext, useState } from 'react';
+import { Toast } from './components/Toast';
 import MyOrders from './pages/MyOrders';
 import { Routes, Route, Navigate, NavLink, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from './api/context/AuthContext';
@@ -9,6 +11,7 @@ import CreateOrder from './pages/CreateOrder';
 import OwnerDashboard from './pages/OwnerDashboard';
 import WalkerDashboard from './pages/WalkerDashboard';
 import Profile from './pages/Profile';
+import PlaceholderPage from './pages/PlaceholderPage';
 import './App.css';
 
 // Защита роутов
@@ -31,12 +34,16 @@ function DashboardLayout() {
     { path: '/pets', label: 'Мои собаки', icon: 'paw' },
     { path: '/create-order', label: 'Создать заказ', icon: 'plus' },
     { path: '/profile', label: 'Профиль', icon: 'user' },
+    { path: '/messages', label: 'Сообщения', icon: 'chat' },
   ];
   
   const walkerNav = [
     { path: '/walker', label: 'Карта заказов', icon: 'map' },
     { path: '/orders', label: 'Мои заказы', icon: 'calendar' },
     { path: '/profile', label: 'Профиль', icon: 'user' },
+    { path: '/messages', label: 'Сообщения', icon: 'chat' },
+    { path: '/availability', label: 'Доступность', icon: 'clock' },
+    { path: '/services', label: 'Услуги', icon: 'sliders' },
   ];
 
   const nav = isOwner ? ownerNav : walkerNav;
@@ -90,6 +97,22 @@ function DashboardLayout() {
   );
 }
 
+const ToastContext = createContext(null);
+export const useToast = () => useContext(ToastContext);
+
+function ToastProvider({ children }) {
+  const [toast, setToast] = useState(null);
+  
+  const showToast = (message, type = 'success') => setToast({ message, type });
+  
+  return (
+    <ToastContext.Provider value={showToast}>
+      {children}
+      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+    </ToastContext.Provider>
+  );
+}
+
 export default function App() {
   return (
     <Routes>
@@ -97,13 +120,18 @@ export default function App() {
       <Route path="/" element={<Navigate to="/login" replace />} />
 
       <Route element={<RequireAuth />}>
-        <Route element={<DashboardLayout />}>
+        <Route element={<ToastProvider><DashboardLayout /></ToastProvider>}>
+          
           <Route path="/owner" element={<OwnerDashboard />} />
           <Route path="/pets" element={<MyPets />} />
           <Route path="/create-order" element={<CreateOrder />} />
           <Route path="/walker" element={<WalkerDashboard />} />
           <Route path="/profile" element={<Profile />} /> 
           <Route path="/orders" element={<MyOrders />} />
+          <Route path="/messages" element={<PlaceholderPage />} />
+          <Route path="/availability" element={<PlaceholderPage />} />
+          <Route path="/services" element={<PlaceholderPage />} />
+          
         </Route>
       </Route>
 
