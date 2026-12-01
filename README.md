@@ -1,4 +1,4 @@
-[01.12.2026 14:20] Olga: # DogWalkingProject
+# DogWalkingProject
 
 Единый репозиторий проекта (frontend/ + backend/). Старые репозитории не используем.
 
