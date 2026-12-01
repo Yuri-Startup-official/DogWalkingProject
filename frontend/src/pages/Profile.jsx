@@ -1,17 +1,80 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../api/context/AuthContext';
+import apiClient from '../api/client';
+import { useToast } from '../App';
 import { Icon } from '../components/Icon';
 
 export default function Profile() {
-  const { user } = useAuth();
-  const [isSaved, setIsSaved] = useState(false);
+  const { user, login } = useAuth();
+  const showToast = useToast();
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  
+  const [formData, setFormData] = useState({
+    name: '', photoBase64: '', birthDate: '', gender: '', city: '', about: ''
+  });
 
-  // Пока бэкенд может не поддерживать обновление профиля, показываем форму и делаем заглушку сохранения.
-  const handleSave = (e) => {
-    e.preventDefault();
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const { data } = await apiClient.get('/Users/profile');
+        setFormData({
+          name: data.name || '',
+          photoBase64: data.photoBase64 || '',
+          birthDate: data.birthDate ? data.birthDate.split('T')[0] : '',
+          gender: data.gender || '',
+          city: data.city || '',
+          about: data.about || ''
+        });
+        if (login) login({ ...user, ...data }, localStorage.getItem('accessToken'));
+      } catch (err) {
+        showToast('Не удалось загрузить профиль', 'error');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchProfile();
+  }, []);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setFormData(prev => ({ ...prev, photoBase64: reader.result }));
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setIsSaving(true);
+    
+    const payload = {
+      ...formData,
+      birthDate: formData.birthDate ? formData.birthDate : null,
+      gender: formData.gender ? formData.gender : null,
+      city: formData.city ? formData.city : null,
+      about: formData.about ? formData.about : null,
+    };
+
+    try {
+      await apiClient.put('/Users/profile', payload);
+      showToast('Профиль успешно обновлен!');
+      if(login && user) login({ ...user, ...payload }, localStorage.getItem('accessToken'));
+    } catch (err) {
+      console.error(err.response?.data);
+      showToast('Ошибка при сохранении. Проверьте формат даты.', 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (isLoading) return <div style={{ padding: '40px', textAlign: 'center' }}>Загрузка профиля...</div>;
 
   return (
     <div className="content-page" style={{ maxWidth: '600px' }}>
@@ -19,55 +82,46 @@ export default function Profile() {
         <div>
           <p className="eyebrow">ВАШ АККАУНТ</p>
           <h1>Профиль</h1>
-          <p className="page-subtitle">Личные данные и контакты для связи.</p>
         </div>
       </div>
 
       <div className="table-card" style={{ padding: '25px' }}>
-        <form onSubmit={handleSave} className="auth-form" style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
           
-          <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '10px' }}>
-            <div className="mini-avatar" style={{ width: '60px', height: '60px', fontSize: '24px' }}>
-              {user?.name?.[0] || 'U'}
+          <div style={{ display: 'flex', gap: '20px', alignItems: 'center', marginBottom: '10px' }}>
+            <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: '#eee', overflow: 'hidden' }}>
+              {formData.photoBase64 ? <img src={formData.photoBase64} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ textAlign: 'center', lineHeight: '80px', fontSize: '30px' }}>👤</div>}
             </div>
             <div>
-              <h3 style={{ margin: '0 0 5px' }}>{user?.name}</h3>
-              <span style={{ color: '#8a948b', fontSize: '12px' }}>
-  Роль: {user?.role?.toLowerCase() === 'owner' ? 'Владелец' : 'Исполнитель'}
-</span>
+              <label className="button button-quiet" style={{ cursor: 'pointer' }}>
+                Загрузить фото
+                <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
+              </label>
+              <p style={{ fontSize: '12px', color: '#888', marginTop: '5px' }}>
+                Роль: {user?.role?.toLowerCase() === 'owner' ? 'Владелец' : 'Исполнитель'}
+              </p>
             </div>
           </div>
 
-          <label style={{ display: 'grid', gap: '8px', fontSize: '13px', fontWeight: 600 }}>
-            Имя
-            <input type="text" defaultValue={user?.name} disabled style={{ padding: '12px', border: '1px solid #e2e7df', borderRadius: '10px', background: '#f9f9f9' }} />
-          </label>
+          <label>Имя<input name="name" value={formData.name} onChange={handleChange} required /></label>
           
-          <label style={{ display: 'grid', gap: '8px', fontSize: '13px', fontWeight: 600 }}>
-            Email
-            <input type="email" defaultValue={user?.email} disabled style={{ padding: '12px', border: '1px solid #e2e7df', borderRadius: '10px', background: '#f9f9f9' }} />
-          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+            <label>Дата рождения<input type="date" name="birthDate" value={formData.birthDate} onChange={handleChange} /></label>
+            <label>Пол
+              <select name="gender" value={formData.gender} onChange={handleChange}>
+                <option value="">Не указан</option>
+                <option value="Мужской">Мужской</option>
+                <option value="Женский">Женский</option>
+              </select>
+            </label>
+          </div>
 
-          <label style={{ display: 'grid', gap: '8px', fontSize: '13px', fontWeight: 600 }}>
-            Номер телефона
-            <input type="tel" placeholder="+7 (999) 000-00-00" style={{ padding: '12px', border: '1px solid #e2e7df', borderRadius: '10px' }} />
-            <small style={{ fontWeight: 'normal', color: '#8a948b', fontSize: '11px' }}>Будет виден исполнителю только после принятия заказа</small>
-          </label>
+          <label>Город<input name="city" value={formData.city} onChange={handleChange} placeholder="Москва" /></label>
+          <label>О себе<textarea name="about" value={formData.about} onChange={handleChange} rows="3" placeholder="Расскажите немного о себе..." /></label>
 
-          <label style={{ display: 'grid', gap: '8px', fontSize: '13px', fontWeight: 600 }}>
-            Адрес выгула по умолчанию
-            <input type="text" placeholder="Улица, дом, квартира" style={{ padding: '12px', border: '1px solid #e2e7df', borderRadius: '10px' }} />
-          </label>
-
-          <button type="submit" className="button button-primary" style={{ marginTop: '10px' }}>
-            <Icon name="check" size={16} /> Сохранить изменения
+          <button type="submit" className="button button-primary" disabled={isSaving}>
+            {isSaving ? 'Сохранение...' : 'Сохранить изменения'}
           </button>
-
-          {isSaved && (
-            <div style={{ color: 'var(--green)', background: 'var(--green-soft)', padding: '10px', borderRadius: '8px', fontSize: '13px', textAlign: 'center' }}>
-              ✅ Изменения сохранены (в разработке)
-            </div>
-          )}
         </form>
       </div>
     </div>

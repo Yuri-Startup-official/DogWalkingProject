@@ -3,14 +3,15 @@ import { useAuth } from '../api/context/AuthContext';
 import apiClient from '../api/client';
 import { Icon } from '../components/Icon';
 import { OrderDetailsModal } from '../components/OrderDetailsModal';
+import { useToast } from '../App'; 
 
 export default function MyOrders() {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedOrder, setSelectedOrder] = useState(null); // Для модалки
-  
+  const [selectedOrder, setSelectedOrder] = useState(null);
   const isOwner = user?.role?.toLowerCase() === 'owner';
+  const showToast = useToast();
 
   const fetchOrders = async () => {
     try {
@@ -38,7 +39,7 @@ export default function MyOrders() {
       setSelectedOrder(null);
       fetchOrders();
     } catch (err) {
-      alert(err.response?.data || 'Ошибка при выполнении действия');
+      showToast(err.response?.data || 'Ошибка при выполнении действия', 'error');
     }
   };
 

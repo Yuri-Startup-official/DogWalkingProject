@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { Icon } from './Icon';
+import { UserProfileModal } from './UserProfileModal';
 
 export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, onComplete }) {
   if (!order) return null;
+
+const [viewUser, setViewUser] = useState(null);
 
   const getStatusText = (status) => {
     const map = {
@@ -44,7 +48,7 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
             </div>
           )}
           <div className="review-row">
-            <span>Район</span>
+            <span>Город</span>
             <strong>{order.area}</strong>
           </div>
           {order.locationAddress && (
@@ -52,8 +56,26 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
               <span>Точный адрес</span>
               <strong>{order.locationAddress}</strong>
             </div>
+            
           )}
           
+          {order.ownerId && (
+            <div className="review-row">
+              <span>Заказчик</span>
+              <button className="text-button" onClick={() => setViewUser(order.ownerId)}>
+                {order.ownerName || 'Посмотреть профиль'} <Icon name="user" size={14} />
+              </button>
+            </div>
+          )}
+          {order.walkerId && (
+            <div className="review-row">
+              <span>Исполнитель</span>
+              <button className="text-button" onClick={() => setViewUser(order.walkerId)}>
+                {order.walkerName || 'Посмотреть профиль'} <Icon name="user" size={14} />
+              </button>
+            </div>
+          )}
+
           <div className="review-description">
             <span>Описание от владельца</span>
             <p>{order.description}</p>
@@ -93,8 +115,8 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
             </button>
           )}
         </div>
-
       </div>
+            {viewUser && <UserProfileModal userId={viewUser} onClose={() => setViewUser(null)} />}
     </div>
   );
 }
