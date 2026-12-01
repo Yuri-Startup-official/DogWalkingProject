@@ -16,7 +16,7 @@ export default function OwnerDashboard() {
   const [loading, setLoading] = useState(false);
 
   // Функция для преобразования данных с бэкенда в формат карты
-  const toViewOrder = (order) => {
+    const toViewOrder = (order) => {
     return {
       id: order.id,
       dog: order.dog?.name || 'Собака',
@@ -26,9 +26,10 @@ export default function OwnerDashboard() {
       date: new Date(order.startAt).toLocaleString('ru-RU'),
       price: 'По договорённости',
       note: order.description,
-      position: [40 + Math.random() * 20, 40 + Math.random() * 20],
-      state: order.status === 'Pending' ? 'Ищет исполнителя' : order.status,
-      applicationCount: order.applicationsCount || 0,
+      position: [40 + Math.random() * 20, 40 + Math.random() * 20], 
+      state: order.status === 'Pending' ? 'Ищет исполнителя' : 
+             order.status === 'Assigned' ? 'Исполнитель назначен' : order.status,
+      applicationCount: order.applicationCount || 0,
       applicationStatus: order.applicationStatus
     };
   };

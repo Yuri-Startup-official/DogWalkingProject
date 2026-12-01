@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Icon } from './Icon';
-import { MapArtwork } from './MapArtwork';
 import { OrderCard } from './OrderCard';
+import { LeafletMap } from './LeafletMap';
 
 export function MapPage({ role, orders, selectedId, onSelect, onCreate, onRespond, onReview, responses }) {
   const [serviceFilter, setServiceFilter] = useState('Все услуги');
@@ -74,7 +74,11 @@ export function MapPage({ role, orders, selectedId, onSelect, onCreate, onRespon
           </div>
         </section>
         <section className="map-panel">
-          <MapArtwork orders={visibleOrders} selectedId={selectedOrder?.id} onSelect={onSelect} role={role} />
+          <LeafletMap 
+  orders={visibleOrders} 
+  selectedId={selectedOrder?.id} 
+  onSelect={onSelect} 
+/>
         </section>
       </div>
     </>

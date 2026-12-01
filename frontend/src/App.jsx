@@ -25,16 +25,18 @@ function DashboardLayout() {
   const navigate = useNavigate();
   const isOwner = user?.role?.toLowerCase() === 'owner';
 
-  const ownerNav = [
+    const ownerNav = [
     { path: '/owner', label: 'Карта', icon: 'map' },
+    { path: '/orders', label: 'Мои заказы', icon: 'calendar' },
     { path: '/pets', label: 'Мои собаки', icon: 'paw' },
     { path: '/create-order', label: 'Создать заказ', icon: 'plus' },
-    { path: '/profile', label: 'Профиль', icon: 'user' }, 
+    { path: '/profile', label: 'Профиль', icon: 'user' },
   ];
   
   const walkerNav = [
     { path: '/walker', label: 'Карта заказов', icon: 'map' },
-     { path: '/profile', label: 'Профиль', icon: 'user' },
+    { path: '/orders', label: 'Мои заказы', icon: 'calendar' },
+    { path: '/profile', label: 'Профиль', icon: 'user' },
   ];
 
   const nav = isOwner ? ownerNav : walkerNav;
