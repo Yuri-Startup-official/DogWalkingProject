@@ -26,21 +26,25 @@ public sealed class BearerSessionAuthenticationHandler
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!Request.Headers.TryGetValue("Authorization", out var header))
+        string? token = null;
+
+        if (Request.Headers.TryGetValue("Authorization", out var header))
         {
-            return AuthenticateResult.NoResult();
+            var authorization = header.ToString();
+            if (authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            {
+                token = authorization["Bearer ".Length..].Trim();
+            }
         }
 
-        var authorization = header.ToString();
-        if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrEmpty(token))
         {
-            return AuthenticateResult.NoResult();
+            token = Request.Query["access_token"].FirstOrDefault();
         }
 
-        var token = authorization["Bearer ".Length..].Trim();
-        if (token.Length == 0)
+        if (string.IsNullOrEmpty(token))
         {
-            return AuthenticateResult.Fail("Bearer token is empty.");
+            return AuthenticateResult.NoResult();
         }
 
         var tokenHash = SessionToken.Hash(token);

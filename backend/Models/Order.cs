@@ -38,8 +38,9 @@ public class Order
     public int? DurationMinutes { get; set; }
 
     // Детали заказа
-    public string Area { get; set; } = string.Empty;
-    public string LocationAddress { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string Street { get; set; } = string.Empty;
+    public string HouseNumber { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string? ReportText { get; set; }
 

@@ -11,18 +11,18 @@ export default function WalkerDashboard() {
   const [responses, setResponses] = useState([]); 
   const showToast = useToast();
 
-  // Преобразование данных для карты
-  const toViewOrder = (order) => {
+    const toViewOrder = (order) => {
     return {
       id: order.id,
       dog: order.dog?.name || 'Собака',
       detail: [order.dog?.breed, order.dog?.age ? `${order.dog.age} лет` : null].filter(Boolean).join(' · '),
       service: order.serviceType === 'Boarding' ? 'Передержка' : 'Выгул',
-      area: order.area,
-      date: order.startAt ? new Date(order.startAt).toLocaleString('ru-RU') : 'Дата не указана',
+      city: order.city,
+      street: order.street,
+      houseNumber: order.houseNumber,   
+      date: new Date(order.startAt).toLocaleString('ru-RU'),
       price: 'По договорённости',
       note: order.description,
-      position: [30 + Math.random() * 40, 30 + Math.random() * 40], 
       state: order.status,
     };
   };

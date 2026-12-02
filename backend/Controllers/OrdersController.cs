@@ -31,11 +31,9 @@ public class OrdersController : ControllerBase
         public DateTimeOffset? EndAt { get; set; }
         public int? DurationMinutes { get; set; }
 
-        [Required, StringLength(120)]
-        public string Area { get; set; } = string.Empty;
-
-        [Required, StringLength(300)]
-        public string LocationAddress { get; set; } = string.Empty;
+        [Required, StringLength(100)] public string City { get; set; } = string.Empty;
+        [Required, StringLength(200)] public string Street { get; set; } = string.Empty;
+        [Required, StringLength(20)] public string HouseNumber { get; set; } = string.Empty;
 
         [Required, StringLength(2000)]
         public string Description { get; set; } = string.Empty;
@@ -47,29 +45,18 @@ public class OrdersController : ControllerBase
         public string? ReportText { get; set; }
     }
 
-    public sealed record DogSummaryDto(int Id, string Name, string Breed, int? Age);
+    public sealed record DogSummaryDto(int Id, string Name, string Breed, int? Age, string? PhotoBase64, string? Species);
 
-    public sealed record OrderListDto(
-        int Id,
-        string ServiceType,
-        string Status,
-        DateTime StartAt,
-        DateTime? EndAt,
-        int? DurationMinutes,
-        string Area,
-        string? LocationAddress,
-        string Description,
-        string? ReportText,
-        int ApplicationCount,
-        string? ApplicationStatus,
+     public sealed record OrderListDto(
+        int Id, string ServiceType, string Status, DateTime StartAt, DateTime? EndAt, 
+        int? DurationMinutes, string City, string Street, string HouseNumber, string Description, 
+        string? ReportText, int ApplicationCount, string? ApplicationStatus, 
         DogSummaryDto? Dog,
-        int OwnerId, 
-        string? OwnerName,
-        int? WalkerId, 
-        string? WalkerName 
+        int OwnerId, string? OwnerName, string? OwnerPhotoBase64,
+        int? WalkerId, string? WalkerName, string? WalkerPhotoBase64
     );
 
-    public sealed record OrderApplicationDto(int WalkerId, string WalkerName, string Status, DateTime CreatedAt);
+    public sealed record OrderApplicationDto(int WalkerId, string WalkerName, string Status, DateTime CreatedAt, string? WalkerPhotoBase64);
 
     [Authorize(Roles = "Owner")]
     [HttpPost]
@@ -83,7 +70,7 @@ public class OrdersController : ControllerBase
         };
 
         if (serviceType.Length == 0) return BadRequest("Тип услуги должен быть Walk или Boarding.");
-        if (string.IsNullOrWhiteSpace(request.Area) || string.IsNullOrWhiteSpace(request.LocationAddress) || string.IsNullOrWhiteSpace(request.Description))
+        if (string.IsNullOrWhiteSpace(request.City) || string.IsNullOrWhiteSpace(request.Street) || string.IsNullOrWhiteSpace(request.HouseNumber))
             return BadRequest("Укажите район, адрес и описание заказа.");
 
         var startAt = request.StartAt.UtcDateTime;
@@ -107,8 +94,9 @@ public class OrdersController : ControllerBase
             StartAt = startAt,
             EndAt = endAt,
             DurationMinutes = request.DurationMinutes,
-            Area = request.Area.Trim(),
-            LocationAddress = request.LocationAddress.Trim(),
+            City = request.City.Trim(),
+            Street = request.Street.Trim(),
+            HouseNumber = request.HouseNumber.Trim(),
             Description = request.Description.Trim(),
             Status = "Pending"
         };
@@ -209,11 +197,13 @@ public class OrdersController : ControllerBase
             .Where(application => application.OrderId == orderId)
             .Include(application => application.Walker)
             .OrderBy(application => application.CreatedAt)
-            .Select(application => new OrderApplicationDto(
+                        .Select(application => new OrderApplicationDto(
                 application.WalkerId,
                 application.Walker!.Name,
                 application.Status,
-                application.CreatedAt))
+                application.CreatedAt,
+                application.Walker!.PhotoBase64
+            ))
             .ToListAsync();
 
         return Ok(applications);
@@ -311,7 +301,7 @@ public class OrdersController : ControllerBase
 
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-    private static OrderListDto ToOrderListDto(Order order, bool revealLocation, string? applicationStatus)
+        private static OrderListDto ToOrderListDto(Order order, bool revealLocation, string? applicationStatus)
     {
         return new OrderListDto(
             order.Id,
@@ -320,8 +310,9 @@ public class OrdersController : ControllerBase
             order.StartAt,
             order.EndAt,
             order.DurationMinutes,
-            order.Area,
-            revealLocation ? order.LocationAddress : null,
+            order.City,
+            order.Street,
+            order.HouseNumber,
             order.Description,
             order.ReportText,
             order.Applications.Count(application => application.Status == "Pending"),
@@ -330,14 +321,21 @@ public class OrdersController : ControllerBase
             order.Dog is null ? null : new DogSummaryDto(
                 order.Dog.Id, 
                 order.Dog.Name, 
-                order.Dog.Breed, 
-                order.Dog.BirthDate.HasValue ? DateTime.UtcNow.Year - order.Dog.BirthDate.Value.Year : null
+                order.Dog.Breed ?? "Не указана", 
+                order.Dog.BirthDate.HasValue ? DateTime.UtcNow.Year - order.Dog.BirthDate.Value.Year : null,
+                order.Dog.PhotoBase64,
+                order.Dog.Species
             ),
             
+            // Владелец
             order.OwnerId, 
             order.Owner?.Name,
+            order.Owner?.PhotoBase64,
+            
+            // Выгульщик
             order.WalkerId, 
-            order.Walker?.Name
+            order.Walker?.Name,
+            order.Walker?.PhotoBase64
         );
     }
 }
