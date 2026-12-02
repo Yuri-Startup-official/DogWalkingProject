@@ -5,12 +5,15 @@ import { Icon } from './Icon';
 export function UserProfileModal({ userId, onClose }) {
   const [profile, setProfile] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [reviewsData, setReviewsData] = useState({ reviews: [], averageRating: 0 });
 
   useEffect(() => {
     apiClient.get(`/Users/${userId}`)
       .then(res => setProfile(res.data))
       .catch(() => alert('Не удалось загрузить профиль'))
       .finally(() => setIsLoading(false));
+      apiClient.get(`/Reviews/user/${userId}`).then(res => setReviewsData(res.data));
+
   }, [userId]);
 
   const calculateAge = (date) => {
@@ -35,8 +38,22 @@ export function UserProfileModal({ userId, onClose }) {
             </div>
             <h2 style={{ margin: '0 0 5px' }}>{profile.name}</h2>
             <span style={{ color: 'var(--green)', fontWeight: 'bold' }}>
-              {profile.role === 'owner' ? 'Владелец' : 'Исполнитель'}
+              {profile.role?.toLowerCase() === 'owner' ? 'Владелец' : 'Исполнитель'}
             </span>
+
+            <div style={{ color: '#ffb400', fontSize: '18px', marginTop: '5px' }}>
+  {reviewsData.averageRating > 0 ? (
+    <>
+      {'★'.repeat(Math.round(reviewsData.averageRating))}
+      {'☆'.repeat(5 - Math.round(reviewsData.averageRating))}
+      <span style={{ color: '#666', fontSize: '13px', marginLeft: '5px' }}>
+        ({reviewsData.averageRating.toFixed(1)}) • {reviewsData.reviews.length} отзывов
+      </span>
+    </>
+  ) : (
+    <span style={{ color: '#999', fontSize: '13px' }}>Нет отзывов</span>
+  )}
+</div>
             
             <div style={{ marginTop: '20px', textAlign: 'left', background: '#f9f9f9', padding: '15px', borderRadius: '10px' }}>
               {profile.city && <p><strong>Город:</strong> {profile.city}</p>}

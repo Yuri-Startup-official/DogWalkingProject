@@ -27,7 +27,7 @@ export default function CreateOrder() {
     fetchDogs();
   }, []);
   
-  const handleOrderSubmit = async (orderData) => {
+    const handleOrderSubmit = async (orderData) => {
     setError('');
     try {
       const payload = {
@@ -36,8 +36,11 @@ export default function CreateOrder() {
         startAt: new Date(`${orderData.date}T${orderData.time}`).toISOString(),
         endAt: orderData.service === 'Передержка' && orderData.endDate ? new Date(`${orderData.endDate}T${orderData.endTime}`).toISOString() : null,
         durationMinutes: orderData.service === 'Выгул' ? parseInt(orderData.duration, 10) : null,
-        area: orderData.area,
-        locationAddress: orderData.locationAddress,
+        
+        city: orderData.city,
+        street: orderData.street,
+        houseNumber: orderData.houseNumber,
+        
         description: orderData.description
       };
 

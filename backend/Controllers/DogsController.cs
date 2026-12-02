@@ -74,6 +74,16 @@ public class DogsController : ControllerBase
     }
 
     [Authorize]
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetDogById(int id)
+    {
+        var dog = await _context.Dogs.FirstOrDefaultAsync(d => d.Id == id && d.DeletedAt == null);
+        if (dog == null) return NotFound("Питомец не найден.");
+        
+        return Ok(dog);
+    }
+
+    [Authorize]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateDog(int id, PetDto request)
     {

@@ -1,17 +1,26 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../api/context/AuthContext';
 import apiClient from '../api/client';
+import { useToast } from '../App';
 import { Icon } from '../components/Icon';
 import { OrderDetailsModal } from '../components/OrderDetailsModal';
-import { useToast } from '../App'; 
+import { CandidatesModal } from '../components/CandidatesModal';
+import { CreateReviewModal } from '../components/CreateReviewModal';
 
 export default function MyOrders() {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  
+  const [candidateOrder, setCandidateOrder] = useState(null);
+  const [candidates, setCandidates] = useState([]);
+  const [isLoadingCandidates, setIsLoadingCandidates] = useState(false);
+
   const isOwner = user?.role?.toLowerCase() === 'owner';
   const showToast = useToast();
+
+  const [reviewOrderId, setReviewOrderId] = useState(null);
 
   const fetchOrders = async () => {
     try {
@@ -19,7 +28,7 @@ export default function MyOrders() {
       const { data } = await apiClient.get('/Orders/mine');
       setOrders(data);
     } catch (err) {
-      console.error('Ошибка загрузки заказов', err);
+      showToast('Ошибка загрузки заказов', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -29,7 +38,7 @@ export default function MyOrders() {
     fetchOrders();
   }, []);
 
-  // Действия
+  // Действия с заказом
   const handleAction = async (action, orderId) => {
     try {
       if (action === 'cancel') await apiClient.put(`/Orders/${orderId}/cancel`);
@@ -38,8 +47,36 @@ export default function MyOrders() {
       
       setSelectedOrder(null);
       fetchOrders();
+      showToast('Статус заказа обновлен!');
     } catch (err) {
       showToast(err.response?.data || 'Ошибка при выполнении действия', 'error');
+    }
+  };
+
+  const handleReviewApplications = async (order) => {
+    setSelectedOrder(null);
+    setCandidateOrder(order);
+    setCandidates([]);
+    setIsLoadingCandidates(true);
+    try {
+      const { data } = await apiClient.get(`/Orders/${order.id}/applications`);
+      setCandidates(data);
+    } catch (err) {
+      showToast('Не удалось загрузить отклики', 'error');
+      setCandidateOrder(null);
+    } finally {
+      setIsLoadingCandidates(false);
+    }
+  };
+
+  const handleAssignCandidate = async (candidate) => {
+    try {
+      await apiClient.put(`/Orders/${candidateOrder.id}/assign/${candidate.walkerId}`);
+      setCandidateOrder(null);
+      fetchOrders();
+      showToast(`${candidate.walkerName} назначен исполнителем!`);
+    } catch (err) {
+      showToast('Ошибка при назначении', 'error');
     }
   };
 
@@ -92,13 +129,25 @@ export default function MyOrders() {
                   </div>
                 </div>
                 
+                  {order.status === 'Completed' && (
+  <button className="button" style={{ background: '#fff3e0', color: '#ef6c00', border: 'none' }} onClick={() => setReviewOrderId(order.id)}>
+    ★ Оставить отзыв
+  </button>
+)}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                  {/* Индикатор откликов в списке */}
+                  {isOwner && order.status === 'Pending' && order.applicationCount > 0 && (
+                    <span style={{ fontSize: '12px', color: 'var(--green)', fontWeight: 'bold' }}>
+                      Откликов: {order.applicationCount}
+                    </span>
+                  )}
                   <span style={{ padding: '6px 12px', borderRadius: '12px', fontSize: '12px', fontWeight: 'bold', background: badge.bg, color: badge.color }}>
                     {badge.text}
                   </span>
                   <button className="button button-quiet" onClick={() => setSelectedOrder(order)}>
                     Подробнее
                   </button>
+
                 </div>
               </div>
             );
@@ -114,8 +163,21 @@ export default function MyOrders() {
           onCancel={(id) => handleAction('cancel', id)}
           onStart={(id) => handleAction('start', id)}
           onComplete={(id) => handleAction('complete', id)}
+          onReview={handleReviewApplications} 
         />
       )}
+
+      {candidateOrder && (
+        <CandidatesModal
+          order={candidateOrder}
+          candidates={candidates}
+          loading={isLoadingCandidates}
+          onClose={() => setCandidateOrder(null)}
+          onAssign={handleAssignCandidate}
+        />
+      )}
+
+      {reviewOrderId && <CreateReviewModal orderId={reviewOrderId} onClose={() => setReviewOrderId(null)} onSuccess={fetchOrders} />}
     </div>
   );
 }

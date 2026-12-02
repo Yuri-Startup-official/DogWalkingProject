@@ -86,14 +86,15 @@ export default function Profile() {
       </div>
 
       <div className="table-card" style={{ padding: '25px' }}>
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           
-          <div style={{ display: 'flex', gap: '20px', alignItems: 'center', marginBottom: '10px' }}>
+          {/* ФОТО */}
+          <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
             <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: '#eee', overflow: 'hidden' }}>
               {formData.photoBase64 ? <img src={formData.photoBase64} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ textAlign: 'center', lineHeight: '80px', fontSize: '30px' }}>👤</div>}
             </div>
             <div>
-              <label className="button button-quiet" style={{ cursor: 'pointer' }}>
+              <label className="button button-quiet" style={{ cursor: 'pointer', display: 'inline-block' }}>
                 Загрузить фото
                 <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
               </label>
@@ -103,23 +104,38 @@ export default function Profile() {
             </div>
           </div>
 
-          <label>Имя<input name="name" value={formData.name} onChange={handleChange} required /></label>
+          {/* СТИЛИЗОВАННЫЕ ПОЛЯ ВВОДА */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>Имя</label>
+            <input name="name" value={formData.name} onChange={handleChange} required style={{ padding: '12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px' }} />
+          </div>
           
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
-            <label>Дата рождения<input type="date" name="birthDate" value={formData.birthDate} onChange={handleChange} /></label>
-            <label>Пол
-              <select name="gender" value={formData.gender} onChange={handleChange}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>Дата рождения</label>
+              <input type="date" name="birthDate" value={formData.birthDate} onChange={handleChange} style={{ padding: '12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px' }} />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>Пол</label>
+              <select name="gender" value={formData.gender} onChange={handleChange} style={{ padding: '12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px' }}>
                 <option value="">Не указан</option>
                 <option value="Мужской">Мужской</option>
                 <option value="Женский">Женский</option>
               </select>
-            </label>
+            </div>
           </div>
 
-          <label>Город<input name="city" value={formData.city} onChange={handleChange} placeholder="Москва" /></label>
-          <label>О себе<textarea name="about" value={formData.about} onChange={handleChange} rows="3" placeholder="Расскажите немного о себе..." /></label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>Город</label>
+            <input name="city" value={formData.city} onChange={handleChange} placeholder="Москва" style={{ padding: '12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px' }} />
+          </div>
 
-          <button type="submit" className="button button-primary" disabled={isSaving}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>О себе</label>
+            <textarea name="about" value={formData.about} onChange={handleChange} rows="3" placeholder="Расскажите немного о себе..." style={{ padding: '12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', resize: 'vertical' }} />
+          </div>
+
+          <button type="submit" className="button button-primary" disabled={isSaving} style={{ marginTop: '10px' }}>
             {isSaving ? 'Сохранение...' : 'Сохранить изменения'}
           </button>
         </form>
