@@ -31,11 +31,9 @@ public class OrdersController : ControllerBase
         public DateTimeOffset? EndAt { get; set; }
         public int? DurationMinutes { get; set; }
 
-        [Required, StringLength(120)]
-        public string Area { get; set; } = string.Empty;
-
-        [Required, StringLength(300)]
-        public string LocationAddress { get; set; } = string.Empty;
+        [Required, StringLength(100)] public string City { get; set; } = string.Empty;
+        [Required, StringLength(200)] public string Street { get; set; } = string.Empty;
+        [Required, StringLength(20)] public string HouseNumber { get; set; } = string.Empty;
 
         [Required, StringLength(2000)]
         public string Description { get; set; } = string.Empty;
@@ -47,24 +45,18 @@ public class OrdersController : ControllerBase
         public string? ReportText { get; set; }
     }
 
-    public sealed record DogSummaryDto(int Id, string Name, string Breed, int Age);
+    public sealed record DogSummaryDto(int Id, string Name, string Breed, int? Age, string? PhotoBase64, string? Species);
 
-    public sealed record OrderListDto(
-        int Id,
-        string ServiceType,
-        string Status,
-        DateTime StartAt,
-        DateTime? EndAt,
-        int? DurationMinutes,
-        string Area,
-        string? LocationAddress,
-        string Description,
-        string? ReportText,
-        int ApplicationCount,
-        string? ApplicationStatus,
-        DogSummaryDto? Dog);
+     public sealed record OrderListDto(
+        int Id, string ServiceType, string Status, DateTime StartAt, DateTime? EndAt, 
+        int? DurationMinutes, string City, string Street, string HouseNumber, string Description, 
+        string? ReportText, int ApplicationCount, string? ApplicationStatus, 
+        DogSummaryDto? Dog,
+        int OwnerId, string? OwnerName, string? OwnerPhotoBase64,
+        int? WalkerId, string? WalkerName, string? WalkerPhotoBase64
+    );
 
-    public sealed record OrderApplicationDto(int WalkerId, string WalkerName, string Status, DateTime CreatedAt);
+    public sealed record OrderApplicationDto(int WalkerId, string WalkerName, string Status, DateTime CreatedAt, string? WalkerPhotoBase64);
 
     [Authorize(Roles = "Owner")]
     [HttpPost]
@@ -77,41 +69,22 @@ public class OrdersController : ControllerBase
             _ => string.Empty
         };
 
-        if (serviceType.Length == 0)
-        {
-            return BadRequest("Тип услуги должен быть Walk или Boarding.");
-        }
-
-        if (string.IsNullOrWhiteSpace(request.Area)
-            || string.IsNullOrWhiteSpace(request.LocationAddress)
-            || string.IsNullOrWhiteSpace(request.Description))
-        {
+        if (serviceType.Length == 0) return BadRequest("Тип услуги должен быть Walk или Boarding.");
+        if (string.IsNullOrWhiteSpace(request.City) || string.IsNullOrWhiteSpace(request.Street) || string.IsNullOrWhiteSpace(request.HouseNumber))
             return BadRequest("Укажите район, адрес и описание заказа.");
-        }
 
         var startAt = request.StartAt.UtcDateTime;
         var endAt = request.EndAt?.UtcDateTime;
-        if (startAt == default)
-        {
-            return BadRequest("Укажите дату и время начала.");
-        }
-
+        
+        if (startAt == default) return BadRequest("Укажите дату и время начала.");
         if (serviceType == "Walk" && (request.DurationMinutes is null or <= 0 || endAt is not null))
-        {
             return BadRequest("Для выгула укажите положительную длительность и не указывайте дату окончания.");
-        }
-
         if (serviceType == "Boarding" && (endAt is null || endAt.Value <= startAt || request.DurationMinutes is not null))
-        {
-            return BadRequest("Для передержки укажите дату окончания позже даты начала; длительность прогулки не нужна.");
-        }
+            return BadRequest("Для передержки укажите дату окончания позже даты начала.");
 
         var ownerId = CurrentUserId;
         var dogExists = await _context.Dogs.AnyAsync(dog => dog.Id == request.DogId && dog.OwnerId == ownerId);
-        if (!dogExists)
-        {
-            return BadRequest("Собака не найдена или не принадлежит этому владельцу.");
-        }
+        if (!dogExists) return BadRequest("Собака не найдена или не принадлежит этому владельцу.");
 
         var order = new Order
         {
@@ -121,8 +94,9 @@ public class OrdersController : ControllerBase
             StartAt = startAt,
             EndAt = endAt,
             DurationMinutes = request.DurationMinutes,
-            Area = request.Area.Trim(),
-            LocationAddress = request.LocationAddress.Trim(),
+            City = request.City.Trim(),
+            Street = request.Street.Trim(),
+            HouseNumber = request.HouseNumber.Trim(),
             Description = request.Description.Trim(),
             Status = "Pending"
         };
@@ -143,6 +117,8 @@ public class OrdersController : ControllerBase
             .AsNoTracking()
             .Include(order => order.Dog)
             .Include(order => order.Applications)
+            .Include(order => order.Owner)
+            .Include(order => order.Walker)
             .AsQueryable();
 
         query = isOwner
@@ -167,6 +143,8 @@ public class OrdersController : ControllerBase
             .AsNoTracking()
             .Include(order => order.Dog)
             .Include(order => order.Applications)
+            .Include(order => order.Owner)
+            .Include(order => order.Walker)
             .Where(order => order.Status == "Pending" && order.OwnerId != walkerId)
             .OrderBy(order => order.StartAt)
             .ToListAsync();
@@ -186,15 +164,10 @@ public class OrdersController : ControllerBase
         var order = await _context.Orders
             .FromSqlInterpolated($"SELECT * FROM \"Orders\" WHERE \"Id\" = {orderId} FOR UPDATE")
             .FirstOrDefaultAsync();
-        if (order is null)
-        {
-            return NotFound("Заказ не найден.");
-        }
+        if (order is null) return NotFound("Заказ не найден.");
 
         if (order.Status != "Pending" || order.OwnerId == walkerId)
-        {
             return Conflict("Этот заказ больше не доступен для отклика.");
-        }
 
         var application = new OrderApplication { OrderId = orderId, WalkerId = walkerId, Status = "Pending" };
         _context.OrderApplications.Add(application);
@@ -217,21 +190,20 @@ public class OrdersController : ControllerBase
     {
         var ownerId = CurrentUserId;
         var orderExists = await _context.Orders.AnyAsync(order => order.Id == orderId && order.OwnerId == ownerId);
-        if (!orderExists)
-        {
-            return NotFound("Заказ не найден.");
-        }
+        if (!orderExists) return NotFound("Заказ не найден.");
 
         var applications = await _context.OrderApplications
             .AsNoTracking()
             .Where(application => application.OrderId == orderId)
             .Include(application => application.Walker)
             .OrderBy(application => application.CreatedAt)
-            .Select(application => new OrderApplicationDto(
+                        .Select(application => new OrderApplicationDto(
                 application.WalkerId,
                 application.Walker!.Name,
                 application.Status,
-                application.CreatedAt))
+                application.CreatedAt,
+                application.Walker!.PhotoBase64
+            ))
             .ToListAsync();
 
         return Ok(applications);
@@ -246,22 +218,13 @@ public class OrdersController : ControllerBase
         var order = await _context.Orders
             .FromSqlInterpolated($"SELECT * FROM \"Orders\" WHERE \"Id\" = {orderId} FOR UPDATE")
             .FirstOrDefaultAsync();
-        if (order is null || order.OwnerId != ownerId)
-        {
-            return NotFound("Заказ не найден.");
-        }
-
-        if (order.Status != "Pending")
-        {
-            return Conflict("Заказ уже назначен, отменён или недоступен.");
-        }
+            
+        if (order is null || order.OwnerId != ownerId) return NotFound("Заказ не найден.");
+        if (order.Status != "Pending") return Conflict("Заказ уже назначен, отменён или недоступен.");
 
         var hasPendingApplication = await _context.OrderApplications.AnyAsync(application =>
             application.OrderId == orderId && application.WalkerId == walkerId && application.Status == "Pending");
-        if (!hasPendingApplication)
-        {
-            return BadRequest("У этого исполнителя нет активного отклика на заказ.");
-        }
+        if (!hasPendingApplication) return BadRequest("У этого исполнителя нет активного отклика на заказ.");
 
         order.WalkerId = walkerId;
         order.Status = "Assigned";
@@ -295,20 +258,9 @@ public class OrdersController : ControllerBase
     {
         var walkerId = CurrentUserId;
         var order = await _context.Orders.FirstOrDefaultAsync(item => item.Id == orderId);
-        if (order is null)
-        {
-            return NotFound("Заказ не найден.");
-        }
-
-        if (order.WalkerId != walkerId)
-        {
-            return Forbid();
-        }
-
-        if (order.Status != "InProgress")
-        {
-            return Conflict("Завершить можно только заказ, который уже выполняется.");
-        }
+        if (order is null) return NotFound("Заказ не найден.");
+        if (order.WalkerId != walkerId) return Forbid();
+        if (order.Status != "InProgress") return Conflict("Завершить можно только заказ, который уже выполняется.");
 
         order.Status = "Completed";
         order.ReportText = request.ReportText?.Trim();
@@ -317,9 +269,39 @@ public class OrdersController : ControllerBase
         return NoContent();
     }
 
+    [Authorize(Roles = "Owner,Walker")] 
+    [HttpPut("{orderId:int}/cancel")]
+    public async Task<IActionResult> CancelOrder(int orderId)
+    {
+        var userId = CurrentUserId;
+        var isOwner = User.IsInRole("Owner");
+        var order = await _context.Orders.FirstOrDefaultAsync(o => o.Id == orderId);
+        
+        if (order == null) return NotFound("Заказ не найден.");
+
+        if (isOwner)
+        {
+            if (order.OwnerId != userId) return Forbid();
+            if (order.Status == "Completed" || order.Status == "Cancelled") 
+                return BadRequest("Нельзя отменить завершенный заказ.");
+            order.Status = "Cancelled";
+        }
+        else
+        {
+            if (order.WalkerId != userId) return Forbid();
+            if (order.Status != "Assigned" && order.Status != "InProgress") 
+                return BadRequest("Вы не можете отменить этот заказ.");
+            order.WalkerId = null;
+            order.Status = "Pending"; 
+        }
+        
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-    private static OrderListDto ToOrderListDto(Order order, bool revealLocation, string? applicationStatus)
+        private static OrderListDto ToOrderListDto(Order order, bool revealLocation, string? applicationStatus)
     {
         return new OrderListDto(
             order.Id,
@@ -328,12 +310,32 @@ public class OrdersController : ControllerBase
             order.StartAt,
             order.EndAt,
             order.DurationMinutes,
-            order.Area,
-            revealLocation ? order.LocationAddress : null,
+            order.City,
+            order.Street,
+            order.HouseNumber,
             order.Description,
             order.ReportText,
             order.Applications.Count(application => application.Status == "Pending"),
             applicationStatus,
-            order.Dog is null ? null : new DogSummaryDto(order.Dog.Id, order.Dog.Name, order.Dog.Breed, order.Dog.Age));
+            
+            order.Dog is null ? null : new DogSummaryDto(
+                order.Dog.Id, 
+                order.Dog.Name, 
+                order.Dog.Breed ?? "Не указана", 
+                order.Dog.BirthDate.HasValue ? DateTime.UtcNow.Year - order.Dog.BirthDate.Value.Year : null,
+                order.Dog.PhotoBase64,
+                order.Dog.Species
+            ),
+            
+            // Владелец
+            order.OwnerId, 
+            order.Owner?.Name,
+            order.Owner?.PhotoBase64,
+            
+            // Выгульщик
+            order.WalkerId, 
+            order.Walker?.Name,
+            order.Walker?.PhotoBase64
+        );
     }
 }

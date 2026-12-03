@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace DogWalkingApp.Api.Controllers;
 
@@ -79,8 +80,8 @@ public class UsersController : ControllerBase
         var user = new User
         {
             Name = request.Name.Trim(),
-            Email = email,
-            Role = role
+            Email = request.Email,
+            Role = request.Role
         };
         user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
 
@@ -88,6 +89,74 @@ public class UsersController : ControllerBase
         await _context.SaveChangesAsync();
 
         return Ok(new { Message = "Пользователь успешно зарегистрирован!", UserId = user.Id });
+    }
+
+        public class UpdateProfileDto
+    {
+        public string? Name { get; set; }
+        public string? PhotoBase64 { get; set; }
+        public DateTime? BirthDate { get; set; }
+        public string? Gender { get; set; }
+        public string? City { get; set; }
+        public string? About { get; set; }
+    }
+
+    [Authorize]
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetUserProfile(int id)
+    {
+        var user = await _context.Users
+            .Where(u => u.Id == id)
+            .Select(u => new {
+                u.Id, u.Name, u.Role, u.PhotoBase64, u.BirthDate, u.Gender, u.City, u.About
+            })
+            .FirstOrDefaultAsync();
+
+        if (user == null) return NotFound("Пользователь не найден.");
+        return Ok(user);
+    }
+
+    [Authorize]
+    [HttpGet("profile")]
+    public async Task<IActionResult> GetMyProfile()
+    {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var user = await _context.Users
+            .Where(u => u.Id == userId)
+            .Select(u => new {
+                u.Id, 
+                u.Name, 
+                u.Email,
+                u.Role, 
+                u.PhotoBase64, 
+                u.BirthDate, 
+                u.Gender, 
+                u.City, 
+                u.About
+            })
+            .FirstOrDefaultAsync();
+
+        if (user == null) return NotFound("Пользователь не найден.");
+        return Ok(user);
+    }
+
+    [Authorize]
+    [HttpPut("profile")]
+    public async Task<IActionResult> UpdateProfile(UpdateProfileDto request)
+    {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var user = await _context.Users.FindAsync(userId);
+        if (user == null) return NotFound();
+
+        if (request.Name != null) user.Name = request.Name;
+        if (request.PhotoBase64 != null) user.PhotoBase64 = request.PhotoBase64;
+        if (request.BirthDate != null) user.BirthDate = DateTime.SpecifyKind(request.BirthDate.Value, DateTimeKind.Utc);
+        if (request.Gender != null) user.Gender = request.Gender;
+        if (request.City != null) user.City = request.City;
+        if (request.About != null) user.About = request.About;
+
+        await _context.SaveChangesAsync();
+        return Ok(new { message = "Профиль обновлен!" });
     }
 
     [AllowAnonymous]
@@ -108,7 +177,6 @@ public class UsersController : ControllerBase
         }
         catch (FormatException)
         {
-            // Accounts created by the old prototype may still have a plain-text password.
         }
 
         if (verification == PasswordVerificationResult.Failed &&

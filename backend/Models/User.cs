@@ -10,4 +10,9 @@ public class User
     [JsonIgnore]
     public string PasswordHash { get; set; } = string.Empty;
     public string Role { get; set; } = "Owner"; 
+    public string? PhotoBase64 { get; set; }
+    public DateTime? BirthDate { get; set; }
+    public string? Gender { get; set; }
+    public string? City { get; set; }
+    public string? About { get; set; }
 }
