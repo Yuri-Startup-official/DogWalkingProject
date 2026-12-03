@@ -38,15 +38,27 @@ public class SupportController : ControllerBase
         return Ok(new { message = "Обращение создано", ticketId = ticket.Id });
     }
 
-    // 2. Получить все обращения (только для поддержки/админа)
+    // Получить обращения (админ видит все, пользователь — только свои)
     [HttpGet("tickets")]
-    [Authorize(Roles = "Support,Admin")]
-    public async Task<IActionResult> GetAllTickets()
+    [Authorize] // Теперь пускаем всех авторизованных
+    public async Task<IActionResult> GetTickets()
     {
-        var tickets = await _context.SupportTickets
-            .Include(t => t.User)
-            .OrderByDescending(t => t.CreatedAt)
-            .ToListAsync();
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (userIdClaim == null) return Unauthorized();
+        var userId = int.Parse(userIdClaim);
+
+        // Проверяем, является ли пользователь поддержкой или админом
+        var isSupport = User.IsInRole("Admin") || User.IsInRole("Support");
+
+        var query = _context.SupportTickets.Include(t => t.User).AsQueryable();
+
+        // Если это обычный пользователь, фильтруем тикеты только по его ID
+        if (!isSupport)
+        {
+            query = query.Where(t => t.UserId == userId);
+        }
+
+        var tickets = await query.OrderByDescending(t => t.CreatedAt).ToListAsync();
         return Ok(tickets);
     }
 
