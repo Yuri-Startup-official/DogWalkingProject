@@ -12,6 +12,7 @@ import OwnerDashboard from './pages/OwnerDashboard';
 import WalkerDashboard from './pages/WalkerDashboard';
 import Profile from './pages/Profile';
 import PlaceholderPage from './pages/PlaceholderPage';
+import SupportDashboard from './pages/SupportDashboard';
 import './App.css';
 
 // Защита роутов
@@ -131,6 +132,7 @@ export default function App() {
           <Route path="/messages" element={<PlaceholderPage />} />
           <Route path="/availability" element={<PlaceholderPage />} />
           <Route path="/services" element={<PlaceholderPage />} />
+          <Route path="/support" element={<SupportDashboard />} />
           
         </Route>
       </Route>
