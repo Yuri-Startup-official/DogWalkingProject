@@ -3,53 +3,121 @@ import apiClient from '../api/client';
 import { useAuth } from '../api/context/AuthContext';
 
 export default function SupportDashboard() {
+    const { user } = useAuth(); // Получаем пользователя
+
     const [tickets, setTickets] = useState([]);
     const [count, setCount] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-    const { user } = useAuth(); // если нужно проверить роль
 
+    // Состояния для формы
+    const [subject, setSubject] = useState('');
+    const [message, setMessage] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const isSupport = user?.role === 'Admin' || user?.role === 'Support';
+
+    // Загрузка данных
     useEffect(() => {
         const fetchData = async () => {
             try {
-                // apiClient сам подставит токен, если он настроен в interceptor
                 const [ticketsRes, countRes] = await Promise.all([
                     apiClient.get('/Support/tickets'),
-                    apiClient.get('/Support/tickets/count')
+                    apiClient.get('/Support/tickets/count').catch(() => ({ data: { count: 0 } })) // Счетчик может быть недоступен обычному юзеру
                 ]);
-
                 setTickets(ticketsRes.data);
-                setCount(countRes.data.count);
+                setCount(countRes.data?.count || 0);
             } catch (err) {
                 console.error(err);
-                setError(err.response?.data?.message || 'Ошибка загрузки данных. Убедитесь, что у вас есть права (Admin/Support).');
+                setError('Ошибка загрузки данных.');
             } finally {
                 setLoading(false);
             }
         };
-
         fetchData();
     }, []);
 
+    // Отправка нового тикета
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setIsSubmitting(true);
+        try {
+            await apiClient.post('/Support/tickets', { subject, message });
+            setSubject('');
+            setMessage('');
+
+            // Обновляем список после отправки
+            const res = await apiClient.get('/Support/tickets');
+            setTickets(res.data);
+
+            alert('Обращение создано!');
+        } catch (err) {
+            alert('Ошибка при создании обращения.');
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
     if (loading) return <div style={{ padding: '20px' }}>Загрузка...</div>;
-    if (error) return <div style={{ padding: '20px', color: 'red' }}>Ошибка: {error}</div>;
+    if (error) return <div style={{ padding: '20px', color: 'red' }}>{error}</div>;
 
     return (
         <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-            <h1>Панель поддержки</h1>
+            <h1>{isSupport ? 'Панель поддержки' : 'Мои обращения'}</h1>
 
-            <div style={{ marginBottom: '20px', padding: '15px', background: '#f5f5f5', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <strong style={{ fontSize: '1.2em' }}>Новых обращений:</strong>
-                <span style={{
-                    color: count > 0 ? '#d32f2f' : '#388e3c',
-                    fontSize: '1.5em',
-                    fontWeight: 'bold'
-                }}>
-          {count}
-        </span>
-            </div>
+            {/* Счётчик (показываем только админам) */}
+            {isSupport && (
+                <div style={{ marginBottom: '20px', padding: '15px', background: '#f5f5f5', borderRadius: '8px' }}>
+                    <strong>Новых обращений: </strong>
+                    <span style={{ color: count > 0 ? 'red' : 'green', fontSize: '1.2em', fontWeight: 'bold' }}>
+            {count}
+          </span>
+                </div>
+            )}
 
-            <h2>Все обращения</h2>
+            {/* Форма создания тикета (доступна всем) */}
+            <form onSubmit={handleSubmit} className="auth-form" style={{ marginBottom: '30px', padding: '20px', background: '#fff', borderRadius: '8px', border: '1px solid #e0e0e0' }}>
+                <h3 style={{ marginTop: 0, marginBottom: '15px' }}>Создать обращение</h3>
+
+                <label>
+                    Тема
+                    <input
+                        type="text"
+                        value={subject}
+                        onChange={(e) => setSubject(e.target.value)}
+                        required
+                        placeholder="Например, проблема с заказом"
+                    />
+                </label>
+
+                <label>
+                    Сообщение
+                    <textarea
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        required
+                        rows="3"
+                        placeholder="Опишите проблему..."
+                        style={{ 
+                            resize: 'vertical',
+                            width: '100%',
+                            padding: '10px',
+                            border: '1px solid #ccc',
+                            borderRadius: '4px',
+                            fontFamily: 'inherit',
+                            fontSize: 'inherit',
+                            boxSizing: 'border-box'
+                        }}
+                    />
+                </label>
+
+                <button className="auth-submit" type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? 'Отправка...' : 'Отправить'} <span>→</span>
+                </button>
+            </form>
+
+            {/* Список тикетов */}
+            <h2>{isSupport ? 'Все обращения' : 'История моих обращений'}</h2>
             {tickets.length === 0 ? (
                 <p>Обращений пока нет.</p>
             ) : (
@@ -59,18 +127,16 @@ export default function SupportDashboard() {
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
                                 <h3 style={{ margin: 0 }}>{ticket.subject}</h3>
                                 <span style={{
-                                    padding: '3px 8px',
-                                    borderRadius: '12px',
-                                    fontSize: '0.8em',
-                                    background: ticket.status === 'New' ? '#ffebee' : '#e8f5e9',
-                                    color: ticket.status === 'New' ? '#c62828' : '#2e7d32'
+                                    padding: '3px 8px', borderRadius: '12px', fontSize: '0.8em', fontWeight: 'bold',
+                                    background: ticket.status === 'New' ? '#ffebee' : (ticket.status === 'InProgress' ? '#fff3e0' : '#e8f5e9'),
+                                    color: ticket.status === 'New' ? '#c62828' : (ticket.status === 'InProgress' ? '#ef6c00' : '#2e7d32')
                                 }}>
                   {ticket.status}
                 </span>
                             </div>
                             <p style={{ margin: '0 0 10px 0', color: '#555' }}>{ticket.message}</p>
                             <small style={{ color: '#888' }}>
-                                От: {ticket.user?.name || 'Пользователь'} |
+                                {isSupport && ticket.user && `От: ${ticket.user.name} | `}
                                 Дата: {new Date(ticket.createdAt).toLocaleString()}
                             </small>
                         </li>
