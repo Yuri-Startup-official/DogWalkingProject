@@ -15,6 +15,7 @@ public class AppDbContext : DbContext
     public DbSet<OrderApplication> OrderApplications { get; set; }
     public DbSet<UserSession> UserSessions { get; set; }
     public DbSet<Review> Reviews { get; set; }
+    public DbSet<SupportTicket> SupportTickets { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
