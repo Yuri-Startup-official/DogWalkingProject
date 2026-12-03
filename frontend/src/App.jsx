@@ -47,7 +47,20 @@ function DashboardLayout() {
     { path: '/services', label: 'Услуги', icon: 'sliders' },
   ];
 
-  const nav = isOwner ? ownerNav : walkerNav;
+  // 1. Выбираем базовое меню (как и раньше)
+  let nav = isOwner ? ownerNav : walkerNav;
+
+  // 2. Проверяем: если роль пользователя Admin или Support
+  const isSupport = user?.role === 'Admin' || user?.role === 'Support';
+
+  // 3. Если это админ/поддержка, мы создаем НОВЫЙ массив меню
+  if (isSupport) {
+    // Копируем все старые пункты меню и добавляем в конец новый
+    nav = [
+      ...nav,
+      { path: '/support', label: 'Поддержка', icon: 'chat' }
+    ];
+  }
 
   return (
     <div className="app-shell">
