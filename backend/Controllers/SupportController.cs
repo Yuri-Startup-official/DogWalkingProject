@@ -70,6 +70,27 @@ public class SupportController : ControllerBase
         var count = await _context.SupportTickets.CountAsync(t => t.Status == "New");
         return Ok(new { count });
     }
+    
+    // Сменить статус тикета (доступно только Админу/Поддержке)
+    [HttpPatch("tickets/{id}/status")]
+    [Authorize(Roles = "Support,Admin")]
+    public async Task<IActionResult> UpdateTicketStatus(int id, [FromBody] UpdateStatusDto dto)
+    {
+        // Разрешенные статусы (защита от опечаток)
+        var allowedStatuses = new[] { "New", "InProgress", "Closed" };
+        if (!allowedStatuses.Contains(dto.Status))
+        {
+            return BadRequest("Недопустимый статус. Разрешены: New, InProgress, Closed.");
+        }
+
+        var ticket = await _context.SupportTickets.FindAsync(id);
+        if (ticket == null) return NotFound("Тикет не найден.");
+
+        ticket.Status = dto.Status;
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = "Статус обновлен", status = ticket.Status });
+    }
 }
 
 // DTO для создания тикета
@@ -77,4 +98,9 @@ public class CreateTicketDto
 {
     public string Subject { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
+}
+
+public class UpdateStatusDto
+{
+    public string Status { get; set; } = string.Empty;
 }
