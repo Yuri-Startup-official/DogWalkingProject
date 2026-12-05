@@ -58,6 +58,17 @@ export default function SupportDashboard() {
         }
     };
 
+    const handleStatusChange = async (ticketId, newStatus) => {
+        try {
+            await apiClient.patch(`/Support/tickets/${ticketId}/status`, { status: newStatus });
+            // Обновляем список после смены статуса
+            const res = await apiClient.get('/Support/tickets');
+            setTickets(res.data);
+        } catch (err) {
+            alert('Ошибка при смене статуса.');
+        }
+    };
+
     if (loading) return <div style={{ padding: '20px' }}>Загрузка...</div>;
     if (error) return <div style={{ padding: '20px', color: 'red' }}>{error}</div>;
 
@@ -139,6 +150,24 @@ export default function SupportDashboard() {
                                 {isSupport && ticket.user && `От: ${ticket.user.name} | `}
                                 Дата: {new Date(ticket.createdAt).toLocaleString()}
                             </small>
+                            {isSupport && ticket.status !== 'Closed' && (
+                                <div style={{ marginTop: '10px', display: 'flex', gap: '10px' }}>
+                                    {ticket.status === 'New' && (
+                                        <button
+                                            onClick={() => handleStatusChange(ticket.id, 'InProgress')}
+                                            style={{ padding: '5px 10px', cursor: 'pointer', background: '#fff3e0', border: '1px solid #ef6c00', color: '#ef6c00', borderRadius: '4px' }}
+                                        >
+                                            Взять в работу
+                                        </button>
+                                    )}
+                                    <button
+                                        onClick={() => handleStatusChange(ticket.id, 'Closed')}
+                                        style={{ padding: '5px 10px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #2e7d32', color: '#2e7d32', borderRadius: '4px' }}
+                                    >
+                                        Закрыть
+                                    </button>
+                                </div>
+                            )}
                         </li>
                     ))}
                 </ul>
