@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import apiClient from '../api/client';
 import { useAuth } from '../api/context/AuthContext';
+import { useToast } from '../App';
 
 export default function SupportDashboard() {
     const { user } = useAuth(); // Получаем пользователя
+    const showToast = useToast();
 
     const [tickets, setTickets] = useState([]);
     const [count, setCount] = useState(0);
@@ -50,9 +52,9 @@ export default function SupportDashboard() {
             const res = await apiClient.get('/Support/tickets');
             setTickets(res.data);
 
-            alert('Обращение создано!');
+            showToast('Обращение создано!');
         } catch (err) {
-            alert('Ошибка при создании обращения.');
+            showToast('Ошибка при создании обращения.');
         } finally {
             setIsSubmitting(false);
         }
@@ -64,8 +66,9 @@ export default function SupportDashboard() {
             // Обновляем список после смены статуса
             const res = await apiClient.get('/Support/tickets');
             setTickets(res.data);
+            showToast('Статус обновлен!', 'success');
         } catch (err) {
-            alert('Ошибка при смене статуса.');
+            showToast('Ошибка при смене статуса.');
         }
     };
 
