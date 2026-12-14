@@ -16,7 +16,8 @@ public class AppDbContext : DbContext
     public DbSet<UserSession> UserSessions { get; set; }
     public DbSet<Review> Reviews { get; set; }
     public DbSet<SupportTicket> SupportTickets { get; set; }
-
+    public DbSet<SupportMessage> SupportMessages { get; set; }
+    
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

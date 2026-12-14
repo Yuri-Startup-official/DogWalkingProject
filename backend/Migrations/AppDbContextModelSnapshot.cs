@@ -259,6 +259,36 @@ namespace DogWalkingApp.Api.Migrations
                     b.ToTable("Reviews");
                 });
 
+            modelBuilder.Entity("DogWalkingApp.Api.Models.SupportMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SupportTicketId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SupportTicketId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("SupportMessages");
+                });
+
             modelBuilder.Entity("DogWalkingApp.Api.Models.SupportTicket", b =>
                 {
                     b.Property<int>("Id")
@@ -456,6 +486,25 @@ namespace DogWalkingApp.Api.Migrations
                     b.Navigation("Reviewee");
 
                     b.Navigation("Reviewer");
+                });
+
+            modelBuilder.Entity("DogWalkingApp.Api.Models.SupportMessage", b =>
+                {
+                    b.HasOne("DogWalkingApp.Api.Models.SupportTicket", "SupportTicket")
+                        .WithMany()
+                        .HasForeignKey("SupportTicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DogWalkingApp.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SupportTicket");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.SupportTicket", b =>

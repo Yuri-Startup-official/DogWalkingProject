@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import apiClient, { setAccessToken } from '../api/client';
+import apiClient from '../api/client';
 import { useAuth } from '../api/context/AuthContext';
 
 export default function Login() {
@@ -26,20 +26,14 @@ export default function Login() {
         setIsRegister(false);
       } else {
         const response = await apiClient.post('/Users/login', { email, password });
-        const token = response.data.accessToken || response.data.token;
-        const user = response.data.user || { name: name || 'Пользователь', email: email, role: role };
+        const user = response.data.user;
 
-        if (!token) {
-          setMessage('Ошибка: сервер не вернул токен.');
-          return;
-        }
-
-        setAccessToken(token);
-        login(user, token);
+        login(user);
         
         const userRole = user?.role?.toLowerCase();
         navigate(userRole === 'walker' ? '/walker' : '/owner', { replace: true });
       }
+      
     } catch (error) {
       const serverMessage = error.response?.data;
       setMessage(typeof serverMessage === 'string' ? serverMessage : 'Не удалось связаться с сервером.');
@@ -69,9 +63,9 @@ export default function Login() {
           {message && <div className={`auth-message ${/не удалось|ошибка|неверный|уже существует/i.test(message) ? 'error' : ''}`} role="status">{message}</div>}
           
           <form onSubmit={handleSubmit} className="auth-form">
-            {isRegister && <label>Ваше имя<input type="text" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" placeholder="Например, Анна" required /></label>}
-            <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="you@example.com" required /></label>
-            <label>Пароль<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={isRegister ? 'new-password' : 'current-password'} minLength={isRegister ? 8 : undefined} placeholder={isRegister ? 'Не менее 8 символов' : 'Введите пароль'} required /></label>
+            {isRegister && <label>Ваше имя<input type="text" value={name} onChange={(event) => setName(event.target.value)} maxLength={100} autoComplete="name" placeholder="Например, Анна" required /></label>}
+            <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={150} autoComplete="email" placeholder="you@example.com" required /></label>    
+            <label>Пароль<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={isRegister ? 'new-password' : 'current-password'} minLength={isRegister ? 8 : undefined} maxLength={100} placeholder={isRegister ? 'Не менее 8 символов' : 'Введите пароль'} required /></label>
             
             {isRegister && (
               <label>Как вы будете пользоваться сервисом?

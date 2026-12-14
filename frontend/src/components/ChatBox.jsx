@@ -23,9 +23,9 @@ export function ChatBox({ orderId }) {
 
     let isMounted = true;
 
-    const newConnection = new signalR.HubConnectionBuilder()
+        const newConnection = new signalR.HubConnectionBuilder()
       .withUrl('http://localhost:5199/chatHub', {
-         accessTokenFactory: () => localStorage.getItem('accessToken')
+         withCredentials: true
       })
       .withAutomaticReconnect()
       .build();

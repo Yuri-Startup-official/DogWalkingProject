@@ -3,10 +3,12 @@ import { Icon } from './Icon';
 import { UserProfileModal } from './UserProfileModal';
 import { PetProfileModal } from './PetProfileModal';
 import { ChatBox } from './ChatBox';
+import { SupportTicketModal } from './SupportTicketModal';
 
 export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, onComplete, onReview }) {
   const [viewUser, setViewUser] = useState(null);
   const [viewPet, setViewPet] = useState(null);
+  const [isSupportOpen, setIsSupportOpen] = useState(false);
 
   if (!order) return null;
 
@@ -35,6 +37,7 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
           </button>
         </div>
 
+        {/* Блок с аватарками */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px', padding: '15px', background: '#f9f9f9', borderRadius: '12px', marginBottom: '20px' }}>
           
           <div style={{ textAlign: 'center', cursor: 'pointer' }} onClick={() => setViewPet(order.dog)}>
@@ -69,6 +72,7 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
           )}
         </div>
 
+        {/* Детали */}
         <div className="order-review">
           <div className="review-row">
             <span>Статус</span>
@@ -78,7 +82,7 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
             <span>Дата и время</span>
             <strong>{new Date(order.startAt).toLocaleString('ru-RU')}</strong>
           </div>
-                   <div className="review-row">
+          <div className="review-row">
             <span>Город</span>
             <strong>{order.city}</strong>
           </div>
@@ -86,7 +90,6 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
             <span>Адрес</span>
             <strong>{order.street}, {order.houseNumber}</strong>
           </div>
-        
           
           <div className="review-description">
             <span>Описание от владельца</span>
@@ -101,20 +104,27 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
           )}
         </div>
 
-          {order.walkerId && ['Assigned', 'InProgress', 'Completed'].includes(order.status) && (
-            <ChatBox orderId={order.id} />
-          )}
+        {/* Чат */}
+        {order.walkerId && ['Assigned', 'InProgress', 'Completed'].includes(order.status) && (
+          <ChatBox orderId={order.id} />
+        )}
 
+        {/* Кнопки действий */}
         <div className="modal-actions">
+          {/* Кнопка поддержки (прижата влево) */}
+          <button 
+            type="button" 
+            className="button button-quiet" 
+            onClick={() => setIsSupportOpen(true)}
+            style={{ marginRight: 'auto', borderColor: '#ddd' }}
+          >
+            <Icon name="chat" size={16} /> Связаться с поддержкой
+          </button>
+
           <button type="button" className="button button-quiet" onClick={onClose}>Закрыть</button>
           
           {isOwner && order.status === 'Pending' && order.applicationCount > 0 && (
-            <button 
-              type="button" 
-              className="button button-primary" 
-              onClick={() => onReview(order)}
-              style={{ marginRight: 'auto' }}
-            >
+            <button type="button" className="button button-primary" onClick={() => onReview(order)}>
               Отклики ({order.applicationCount})
             </button>
           )}
@@ -136,6 +146,7 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
               Начать выполнение
             </button>
           )}
+
           {!isOwner && order.status === 'InProgress' && (
             <button type="button" className="button button-primary" onClick={() => onComplete(order.id)}>
               Завершить заказ
@@ -144,8 +155,10 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
         </div>
       </div>
 
+      {/* Модалки */}
       {viewUser && <UserProfileModal userId={viewUser} onClose={() => setViewUser(null)} />}
       {viewPet && <PetProfileModal petId={viewPet.id} onClose={() => setViewPet(null)} />}
+      {isSupportOpen && <SupportTicketModal order={order} onClose={() => setIsSupportOpen(false)} />}
     </div>
   );
 }

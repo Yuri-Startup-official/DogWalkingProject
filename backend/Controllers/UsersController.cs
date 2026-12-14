@@ -27,14 +27,17 @@ public class UsersController : ControllerBase
     public class RegisterDto
     {
         [Required]
+        [MaxLength(100)]
         public string Name { get; set; } = string.Empty;
 
         [Required]
         [EmailAddress]
+        [MaxLength(150)]
         public string Email { get; set; } = string.Empty;
 
         [Required]
         [MinLength(8)]
+        [MaxLength(100)]
         public string Password { get; set; } = string.Empty;
 
         public string Role { get; set; } = "Owner";
@@ -50,70 +53,25 @@ public class UsersController : ControllerBase
         public string Password { get; set; } = string.Empty;
     }
 
-    [AllowAnonymous]
-    [HttpPost("register")]
-    public async Task<IActionResult> Register(RegisterDto request)
+    public class UpdateProfileDto
     {
-        var email = request.Email.Trim().ToLowerInvariant();
-        var role = request.Role?.Trim().ToLowerInvariant() switch
-        {
-            "owner" => "Owner",
-            "walker" => "Walker",
-            _ => string.Empty
-        };
-
-        if (string.IsNullOrWhiteSpace(request.Name))
-        {
-            return BadRequest("Укажите имя.");
-        }
-
-        if (role.Length == 0)
-        {
-            return BadRequest("Роль должна быть Owner или Walker.");
-        }
-
-        if (await _context.Users.AnyAsync(user => user.Email.ToLower() == email))
-        {
-            return Conflict("Пользователь с таким email уже существует.");
-        }
-
-        var user = new User
-        {
-            Name = request.Name.Trim(),
-            Email = request.Email,
-            Role = request.Role
-        };
-        user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
-
-        _context.Users.Add(user);
-        await _context.SaveChangesAsync();
-
-        return Ok(new { Message = "Пользователь успешно зарегистрирован!", UserId = user.Id });
-    }
-
-        public class UpdateProfileDto
-    {
+        [MaxLength(100)]
         public string? Name { get; set; }
+        
+        [MaxLength(2000000)] // около 2 МБ для Base64
         public string? PhotoBase64 { get; set; }
+        
         public DateTime? BirthDate { get; set; }
-        public string? Gender { get; set; }
-        public string? City { get; set; }
-        public string? About { get; set; }
+        [MaxLength(20)] public string? Gender { get; set; }
+        [MaxLength(100)] public string? City { get; set; }
+        [MaxLength(1000)] public string? About { get; set; }
     }
 
-    [Authorize]
-    [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetUserProfile(int id)
+        [Authorize]
+    [HttpGet("me")]
+    public IActionResult GetMe()
     {
-        var user = await _context.Users
-            .Where(u => u.Id == id)
-            .Select(u => new {
-                u.Id, u.Name, u.Role, u.PhotoBase64, u.BirthDate, u.Gender, u.City, u.About
-            })
-            .FirstOrDefaultAsync();
-
-        if (user == null) return NotFound("Пользователь не найден.");
-        return Ok(user);
+        return Ok(new { message = "Тест работает!" });
     }
 
     [Authorize]
@@ -124,15 +82,22 @@ public class UsersController : ControllerBase
         var user = await _context.Users
             .Where(u => u.Id == userId)
             .Select(u => new {
-                u.Id, 
-                u.Name, 
-                u.Email,
-                u.Role, 
-                u.PhotoBase64, 
-                u.BirthDate, 
-                u.Gender, 
-                u.City, 
-                u.About
+                u.Id, u.Name, u.Email, u.Role, u.PhotoBase64, u.BirthDate, u.Gender, u.City, u.About
+            })
+            .FirstOrDefaultAsync();
+
+        if (user == null) return NotFound("Пользователь не найден.");
+        return Ok(user);
+    }
+
+    [Authorize]
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetUserProfile(int id)
+    {
+        var user = await _context.Users
+            .Where(u => u.Id == id)
+            .Select(u => new {
+                u.Id, u.Name, u.Role, u.PhotoBase64, u.BirthDate, u.Gender, u.City, u.About
             })
             .FirstOrDefaultAsync();
 
@@ -160,15 +125,44 @@ public class UsersController : ControllerBase
     }
 
     [AllowAnonymous]
+    [HttpPost("register")]
+    public async Task<IActionResult> Register(RegisterDto request)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var role = request.Role?.Trim().ToLowerInvariant() switch
+        {
+            "owner" => "Owner",
+            "walker" => "Walker",
+            _ => string.Empty
+        };
+
+        if (string.IsNullOrWhiteSpace(request.Name)) return BadRequest("Укажите имя.");
+        if (role.Length == 0) return BadRequest("Роль должна быть Owner или Walker.");
+
+        if (await _context.Users.AnyAsync(user => user.Email.ToLower() == email))
+            return Conflict("Пользователь с таким email уже существует.");
+
+        var user = new User
+        {
+            Name = request.Name.Trim(),
+            Email = request.Email,
+            Role = request.Role
+        };
+        user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
+
+        _context.Users.Add(user);
+        await _context.SaveChangesAsync();
+
+        return Ok(new { Message = "Пользователь успешно зарегистрирован!", UserId = user.Id });
+    }
+
+    [AllowAnonymous]
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginDto request)
     {
         var email = request.Email.Trim().ToLowerInvariant();
         var user = await _context.Users.FirstOrDefaultAsync(item => item.Email.ToLower() == email);
-        if (user is null)
-        {
-            return Unauthorized("Неверный email или пароль.");
-        }
+        if (user is null) return Unauthorized("Неверный email или пароль.");
 
         var verification = PasswordVerificationResult.Failed;
         try
@@ -177,28 +171,17 @@ public class UsersController : ControllerBase
         }
         catch (FormatException)
         {
-        }
-
-        if (verification == PasswordVerificationResult.Failed &&
-            string.Equals(user.PasswordHash, request.Password, StringComparison.Ordinal))
-        {
-            user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
-            verification = PasswordVerificationResult.Success;
-        }
-
-        if (verification == PasswordVerificationResult.Failed)
-        {
             return Unauthorized("Неверный email или пароль.");
         }
 
+        if (verification == PasswordVerificationResult.Failed) return Unauthorized("Неверный email или пароль.");
         if (verification == PasswordVerificationResult.SuccessRehashNeeded)
-        {
             user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
-        }
 
         var accessToken = SessionToken.Create();
         var now = DateTime.UtcNow;
         var expiresAt = now.AddDays(14);
+        
         _context.UserSessions.Add(new UserSession
         {
             UserId = user.Id,
@@ -208,11 +191,19 @@ public class UsersController : ControllerBase
         });
         await _context.SaveChangesAsync();
 
+        var cookieOptions = new CookieOptions
+        {
+            HttpOnly = true, 
+            Secure = false,  
+            SameSite = SameSiteMode.Lax,
+            Expires = expiresAt
+        };
+        
+        Response.Cookies.Append("access_token", accessToken, cookieOptions);
+
         return Ok(new
         {
             Message = "Вход выполнен.",
-            AccessToken = accessToken,
-            ExpiresAt = expiresAt,
             User = new { user.Id, user.Name, user.Email, user.Role }
         });
     }
@@ -221,17 +212,19 @@ public class UsersController : ControllerBase
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
-        var authorization = Request.Headers.Authorization.ToString();
-        var token = authorization["Bearer ".Length..].Trim();
-        var tokenHash = SessionToken.Hash(token);
-        var session = await _context.UserSessions.FirstOrDefaultAsync(item => item.TokenHash == tokenHash);
-
-        if (session is not null && session.RevokedAt is null)
+        if (Request.Cookies.TryGetValue("access_token", out var token))
         {
-            session.RevokedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
+            var tokenHash = SessionToken.Hash(token);
+            var session = await _context.UserSessions.FirstOrDefaultAsync(item => item.TokenHash == tokenHash);
+
+            if (session is not null && session.RevokedAt is null)
+            {
+                session.RevokedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+            }
         }
 
+        Response.Cookies.Delete("access_token");
         return NoContent();
     }
 }
