@@ -14,6 +14,7 @@ import Profile from './pages/Profile';
 import PlaceholderPage from './pages/PlaceholderPage';
 import SupportDashboard from './pages/SupportDashboard';
 import './App.css';
+import AnnouncementsPage from './pages/AnnouncementsPage';
 
 // Защита роутов
 function RequireAuth() {
@@ -36,6 +37,7 @@ function DashboardLayout() {
     { path: '/create-order', label: 'Создать заказ', icon: 'plus' },
     { path: '/profile', label: 'Профиль', icon: 'user' },
     { path: '/messages', label: 'Сообщения', icon: 'chat' },
+    { path: '/announcements', label: 'Доска объявлений', icon: 'chat' },
   ];
   
   const walkerNav = [
@@ -45,6 +47,7 @@ function DashboardLayout() {
     { path: '/messages', label: 'Сообщения', icon: 'chat' },
     { path: '/availability', label: 'Доступность', icon: 'clock' },
     { path: '/services', label: 'Услуги', icon: 'sliders' },
+    { path: '/announcements', label: 'Доска объявлений', icon: 'chat' },
   ];
 
   // 1. Выбираем базовое меню (как и раньше)
@@ -143,6 +146,7 @@ export default function App() {
           <Route path="/availability" element={<PlaceholderPage />} />
           <Route path="/services" element={<PlaceholderPage />} />
           <Route path="/support" element={<SupportDashboard />} />
+          <Route path="/announcements" element={<AnnouncementsPage />} />
           
         </Route>
       </Route>
