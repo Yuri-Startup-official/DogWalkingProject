@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import apiClient from '../api/client';
 import { useAuth } from '../api/context/AuthContext';
 import { useToast } from '../App';
+import TicketChat from '../components/TicketChat';
 
 export default function SupportDashboard() {
     const { user } = useAuth(); // Получаем пользователя
@@ -12,6 +13,7 @@ export default function SupportDashboard() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [filter, setFilter] = useState('All');
+    const [openChatTicketId, setOpenChatTicketId] = useState(null);
 
     // Состояния для формы
     const [subject, setSubject] = useState('');
@@ -188,23 +190,34 @@ export default function SupportDashboard() {
                                 {isSupport && ticket.user && `От: ${ticket.user.name} | `}
                                 Дата: {new Date(ticket.createdAt).toLocaleString()}
                             </small>
-                            {isSupport && ticket.status !== 'Closed' && (
-                                <div style={{ marginTop: '10px', display: 'flex', gap: '10px' }}>
-                                    {ticket.status === 'New' && (
+                            <div style={{ marginTop: '10px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                                {isSupport && ticket.status !== 'Closed' && (
+                                    <>
+                                        {ticket.status === 'New' && (
+                                            <button
+                                                onClick={() => handleStatusChange(ticket.id, 'InProgress')}
+                                                style={{ padding: '5px 10px', cursor: 'pointer', background: '#fff3e0', border: '1px solid #ef6c00', color: '#ef6c00', borderRadius: '4px' }}
+                                            >
+                                                Взять в работу
+                                            </button>
+                                        )}
                                         <button
-                                            onClick={() => handleStatusChange(ticket.id, 'InProgress')}
-                                            style={{ padding: '5px 10px', cursor: 'pointer', background: '#fff3e0', border: '1px solid #ef6c00', color: '#ef6c00', borderRadius: '4px' }}
+                                            onClick={() => handleStatusChange(ticket.id, 'Closed')}
+                                            style={{ padding: '5px 10px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #2e7d32', color: '#2e7d32', borderRadius: '4px' }}
                                         >
-                                            Взять в работу
+                                            Закрыть
                                         </button>
-                                    )}
-                                    <button
-                                        onClick={() => handleStatusChange(ticket.id, 'Closed')}
-                                        style={{ padding: '5px 10px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #2e7d32', color: '#2e7d32', borderRadius: '4px' }}
-                                    >
-                                        Закрыть
-                                    </button>
-                                </div>
+                                    </>
+                                )}
+                                <button
+                                    onClick={() => setOpenChatTicketId(openChatTicketId === ticket.id ? null : ticket.id)}
+                                    style={{ padding: '5px 10px', cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', color: '#1976d2', borderRadius: '4px' }}
+                                >
+                                    {openChatTicketId === ticket.id ? 'Скрыть чат' : 'Чат'}
+                                </button>
+                            </div>
+                            {openChatTicketId === ticket.id && (
+                                <TicketChat ticketId={ticket.id} onClose={() => setOpenChatTicketId(null)} />
                             )}
                         </li>
                     ))}
