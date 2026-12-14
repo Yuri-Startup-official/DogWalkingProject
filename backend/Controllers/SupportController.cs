@@ -15,7 +15,7 @@ public class SupportController : ControllerBase
     private readonly AppDbContext _context;
     public SupportController(AppDbContext context) { _context = context; }
 
-        public class CreateTicketDto
+    public class CreateTicketDto
     {
         [Required]
         [MaxLength(200, ErrorMessage = "Тема не должна превышать 200 символов")]
@@ -33,10 +33,14 @@ public class SupportController : ControllerBase
         public string Text { get; set; } = string.Empty;
     }
 
+    public class UpdateStatusDto
+    {
+        public string Status { get; set; } = string.Empty;
+    }
+
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool IsSupport => User.IsInRole("Admin") || User.IsInRole("Support");
 
-    // 1. Создание тикета
     [HttpPost("tickets")]
     public async Task<IActionResult> CreateTicket([FromBody] CreateTicketDto dto)
     {
@@ -54,7 +58,6 @@ public class SupportController : ControllerBase
         return Ok(new { message = "Обращение создано", ticketId = ticket.Id });
     }
 
-    // 2. Получение всех тикетов (для админа - все, для юзера - свои)
     [HttpGet("tickets")]
     public async Task<IActionResult> GetTickets()
     {
@@ -63,7 +66,7 @@ public class SupportController : ControllerBase
 
         var tickets = await query
             .OrderByDescending(t => t.CreatedAt)
-            .Include(t => t.User) // Подтягиваем имя пользователя
+            .Include(t => t.User)
             .Select(t => new {
                 t.Id, t.Subject, t.Status, t.CreatedAt,
                 UserName = t.User != null ? t.User.Name : "Пользователь"
@@ -73,48 +76,16 @@ public class SupportController : ControllerBase
         return Ok(tickets);
     }
 
-    // 3. Получение истории сообщений тикета
-    [HttpGet("tickets/{ticketId:int}/messages")]
-    public async Task<IActionResult> GetMessages(int ticketId)
+    [HttpGet("tickets/count")]
+    public async Task<IActionResult> GetNewTicketsCount()
     {
-<<<<<<< HEAD
         var count = await _context.SupportTickets.CountAsync(t => t.Status == "New");
         return Ok(new { count });
     }
-    
-    // Сменить статус тикета (доступно только Админу/Поддержке)
-    [HttpPatch("tickets/{id}/status")]
-    [Authorize(Roles = "Support,Admin")]
-    public async Task<IActionResult> UpdateTicketStatus(int id, [FromBody] UpdateStatusDto dto)
+
+    [HttpGet("tickets/{ticketId:int}/messages")]
+    public async Task<IActionResult> GetMessages(int ticketId)
     {
-        // Разрешенные статусы (защита от опечаток)
-        var allowedStatuses = new[] { "New", "InProgress", "Closed" };
-        if (!allowedStatuses.Contains(dto.Status))
-        {
-            return BadRequest("Недопустимый статус. Разрешены: New, InProgress, Closed.");
-        }
-
-        var ticket = await _context.SupportTickets.FindAsync(id);
-        if (ticket == null) return NotFound("Тикет не найден.");
-
-        ticket.Status = dto.Status;
-        await _context.SaveChangesAsync();
-
-        return Ok(new { message = "Статус обновлен", status = ticket.Status });
-    }
-}
-
-// DTO для создания тикета
-public class CreateTicketDto
-{
-    public string Subject { get; set; } = string.Empty;
-    public string Message { get; set; } = string.Empty;
-}
-
-public class UpdateStatusDto
-{
-    public string Status { get; set; } = string.Empty;
-=======
         var ticket = await _context.SupportTickets.FirstOrDefaultAsync(t => t.Id == ticketId && (IsSupport || t.UserId == CurrentUserId));
         if (ticket == null) return NotFound("Тикет не найден.");
 
@@ -132,7 +103,6 @@ public class UpdateStatusDto
         return Ok(messages);
     }
 
-    // 4. Отправка сообщения в тикет
     [HttpPost("tickets/{ticketId:int}/messages")]
     public async Task<IActionResult> SendMessage(int ticketId, [FromBody] SendMessageDto dto)
     {
@@ -148,7 +118,6 @@ public class UpdateStatusDto
 
         _context.SupportMessages.Add(message);
 
-        // Если отвечает поддержка, а тикет "Новый" — переводим в "В работе"
         if (IsSupport && ticket.Status == "New")
         {
             ticket.Status = "InProgress";
@@ -157,5 +126,23 @@ public class UpdateStatusDto
         await _context.SaveChangesAsync();
         return Ok(new { message = "Сообщение отправлено" });
     }
->>>>>>> 2113b61 (Кибербезопасность)
+
+    [HttpPatch("tickets/{id}/status")]
+    [Authorize(Roles = "Support,Admin")]
+    public async Task<IActionResult> UpdateTicketStatus(int id, [FromBody] UpdateStatusDto dto)
+    {
+        var allowedStatuses = new[] { "New", "InProgress", "Closed" };
+        if (!allowedStatuses.Contains(dto.Status))
+        {
+            return BadRequest("Недопустимый статус. Разрешены: New, InProgress, Closed.");
+        }
+
+        var ticket = await _context.SupportTickets.FindAsync(id);
+        if (ticket == null) return NotFound("Тикет не найден.");
+
+        ticket.Status = dto.Status;
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = "Статус обновлен", status = ticket.Status });
+    }
 }
