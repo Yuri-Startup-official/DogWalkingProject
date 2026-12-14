@@ -59,7 +59,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("AuthorId");
 
-                    b.ToTable("Announcements");
+                    b.ToTable("Announcements", (string)null);
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.Dog", b =>
@@ -122,7 +122,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.ToTable("Dogs");
+                    b.ToTable("Dogs", (string)null);
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.Order", b =>
@@ -227,7 +227,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("WalkerId");
 
-                    b.ToTable("Orders");
+                    b.ToTable("Orders", (string)null);
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.OrderApplication", b =>
@@ -258,7 +258,7 @@ namespace DogWalkingApp.Api.Migrations
                     b.HasIndex("OrderId", "WalkerId")
                         .IsUnique();
 
-                    b.ToTable("OrderApplications");
+                    b.ToTable("OrderApplications", (string)null);
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.Review", b =>
@@ -296,7 +296,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("ReviewerId");
 
-                    b.ToTable("Reviews");
+                    b.ToTable("Reviews", (string)null);
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.SupportMessage", b =>
@@ -326,7 +326,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("SupportMessages");
+                    b.ToTable("SupportMessages", (string)null);
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.SupportTicket", b =>
@@ -359,7 +359,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("SupportTickets");
+                    b.ToTable("SupportTickets", (string)null);
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.User", b =>
@@ -403,7 +403,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.UserSession", b =>
@@ -437,7 +437,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("UserSessions");
+                    b.ToTable("UserSessions", (string)null);
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.Announcement", b =>
