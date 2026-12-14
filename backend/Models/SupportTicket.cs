@@ -20,4 +20,5 @@ public class SupportTicket
     // Внешний ключ на пользователя
     public int UserId { get; set; }
     public User? User { get; set; }
+    public List<SupportMessage> Messages { get; set; } = new();
 }
