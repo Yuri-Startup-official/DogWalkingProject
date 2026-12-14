@@ -11,6 +11,7 @@ export default function SupportDashboard() {
     const [count, setCount] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [filter, setFilter] = useState('All');
 
     // Состояния для формы
     const [subject, setSubject] = useState('');
@@ -72,6 +73,12 @@ export default function SupportDashboard() {
         }
     };
 
+    // Фильтруем тикеты в зависимости от выбранного статуса
+    const filteredTickets = tickets.filter(ticket => {
+        if (filter === 'All') return true;
+        return ticket.status === filter;
+    });
+
     if (loading) return <div style={{ padding: '20px' }}>Загрузка...</div>;
     if (error) return <div style={{ padding: '20px', color: 'red' }}>{error}</div>;
 
@@ -132,11 +139,39 @@ export default function SupportDashboard() {
 
             {/* Список тикетов */}
             <h2>{isSupport ? 'Все обращения' : 'История моих обращений'}</h2>
-            {tickets.length === 0 ? (
+
+            {/* Панель фильтров */}
+            <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
+                {[
+                    { key: 'All', label: 'Все' },
+                    { key: 'New', label: 'Новые' },
+                    { key: 'InProgress', label: 'В работе' },
+                    { key: 'Closed', label: 'Закрытые' }
+                ].map((btn) => (
+                    <button
+                        key={btn.key}
+                        onClick={() => setFilter(btn.key)}
+                        style={{
+                            padding: '6px 12px',
+                            borderRadius: '20px',
+                            border: '1px solid #ccc',
+                            background: filter === btn.key ? '#5d9468' : '#fff',
+                            color: filter === btn.key ? '#fff' : '#333',
+                            cursor: 'pointer',
+                            fontWeight: filter === btn.key ? 'bold' : 'normal',
+                            transition: 'all 0.2s'
+                        }}
+                    >
+                        {btn.label}
+                    </button>
+                ))}
+            </div>
+            
+            {filteredTickets.length === 0 ? (
                 <p>Обращений пока нет.</p>
             ) : (
                 <ul style={{ listStyle: 'none', padding: 0 }}>
-                    {tickets.map((ticket) => (
+                    {filteredTickets.map((ticket) => (
                         <li key={ticket.id} style={{ border: '1px solid #ddd', padding: '15px', marginBottom: '15px', borderRadius: '8px', background: '#fff' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
                                 <h3 style={{ margin: 0 }}>{ticket.subject}</h3>
