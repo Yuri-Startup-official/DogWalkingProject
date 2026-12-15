@@ -67,11 +67,49 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
+    if (!db.Users.Any(u => u.Role == "Support"))
+    {
+        var support = new User
+        {
+            Name = "Служба поддержки",
+            Email = "support@dogwalking.local",
+            Role = "Support"
+        };
+        support.PasswordHash = hasher.HashPassword(support, "Support123!");
+        db.Users.Add(support);
+        db.SaveChanges();
+    }
+}
+
 app.UseCookiePolicy();
+
+// Seed тестового аккаунта сотрудника поддержки
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
+    
+    if (!db.Users.Any(u => u.Role == "Support"))
+    {
+        var support = new User
+        {
+            Name = "Служба поддержки",
+            Email = "support@dogwalking.local",
+            Role = "Support"
+        };
+        support.PasswordHash = hasher.HashPassword(support, "Support123!");
+        db.Users.Add(support);
+        db.SaveChanges();
+    }
+}
 
 app.UseRateLimiter(); // <-- Включаем Rate Limiter
 
-// <-- ДОБАВЛЯЕМ БЕЗОПАСНЫЕ ЗАГОЛОВКИ -->
 app.Use(async (context, next) =>
 {
     context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
@@ -80,7 +118,6 @@ app.Use(async (context, next) =>
     await next();
 });
 
-// Включаем Swagger в режиме разработки
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

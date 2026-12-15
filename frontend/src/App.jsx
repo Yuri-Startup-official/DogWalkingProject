@@ -1,7 +1,5 @@
-//чистая версия с роутингом
 import { createContext, useContext, useState } from 'react';
 import { Toast } from './components/Toast';
-import MyOrders from './pages/MyOrders';
 import { Routes, Route, Navigate, NavLink, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from './api/context/AuthContext';
 import { Icon } from './components/Icon';
@@ -10,13 +8,13 @@ import MyPets from './pages/MyPets';
 import CreateOrder from './pages/CreateOrder';
 import OwnerDashboard from './pages/OwnerDashboard';
 import WalkerDashboard from './pages/WalkerDashboard';
+import MyOrders from './pages/MyOrders';
 import Profile from './pages/Profile';
 import PlaceholderPage from './pages/PlaceholderPage';
 import SupportDashboard from './pages/SupportDashboard';
-import './App.css';
 import AnnouncementsPage from './pages/AnnouncementsPage';
+import './App.css';
 
-// Защита роутов
 function RequireAuth() {
   const { isAuthenticated, loading } = useAuth();
   if (loading) return <div style={{ padding: '20px' }}>Загрузка...</div>;
@@ -24,48 +22,49 @@ function RequireAuth() {
   return <Outlet />;
 }
 
-// Каркас для авторизованных пользователей (Сайдбар + Шапка)
 function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const isOwner = user?.role?.toLowerCase() === 'owner';
 
-    const ownerNav = [
+  const role = user?.role?.toLowerCase();
+  const isOwner = role === 'owner';
+  const isSupport = role === 'support' || role === 'admin';
+
+  const ownerNav = [
     { path: '/owner', label: 'Карта', icon: 'map' },
     { path: '/orders', label: 'Мои заказы', icon: 'calendar' },
     { path: '/pets', label: 'Мои собаки', icon: 'paw' },
     { path: '/create-order', label: 'Создать заказ', icon: 'plus' },
+    { path: '/announcements', label: 'Доска объявлений', icon: 'chat' },
     { path: '/profile', label: 'Профиль', icon: 'user' },
     { path: '/messages', label: 'Сообщения', icon: 'chat' },
-    { path: '/announcements', label: 'Доска объявлений', icon: 'chat' },
   ];
-  
+
   const walkerNav = [
     { path: '/walker', label: 'Карта заказов', icon: 'map' },
     { path: '/orders', label: 'Мои заказы', icon: 'calendar' },
+    { path: '/announcements', label: 'Доска объявлений', icon: 'chat' },
     { path: '/profile', label: 'Профиль', icon: 'user' },
     { path: '/messages', label: 'Сообщения', icon: 'chat' },
     { path: '/availability', label: 'Доступность', icon: 'clock' },
     { path: '/services', label: 'Услуги', icon: 'sliders' },
-    { path: '/announcements', label: 'Доска объявлений', icon: 'chat' },
   ];
 
-  // 1. Выбираем базовое меню (как и раньше)
-  let nav = isOwner ? ownerNav : walkerNav;
+  const supportNav = [
+    { path: '/support', label: 'Панель поддержки', icon: 'shield' },
+    { path: '/announcements', label: 'Объявления', icon: 'chat' },
+    { path: '/profile', label: 'Профиль', icon: 'user' },
+  ];
 
-  // 2. Проверяем: если роль пользователя Admin или Support
-  const isSupport = user?.role === 'Admin' || user?.role === 'Support';
-  
-    // Копируем все старые пункты меню и добавляем в конец новый
-    nav = [
-      ...nav,
-      { path: '/support', label: 'Поддержка', icon: 'chat' }
-    ];
+  const nav = isSupport ? supportNav : isOwner ? ownerNav : walkerNav;
+
+  const homePath = isSupport ? '/support' : isOwner ? '/owner' : '/walker';
+  const roleLabel = isSupport ? 'Сотрудник' : isOwner ? 'Владелец' : 'Выгульщик';
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="/" onClick={(e) => { e.preventDefault(); navigate(isOwner ? '/owner' : '/walker'); }}>
+        <a className="brand" href="/" onClick={(e) => { e.preventDefault(); navigate(homePath); }}>
           <span className="brand-mark"><Icon name="paw" size={22} /></span>
           <span>dogwalking<small>ЗАБОТА РЯДОМ</small></span>
         </a>
@@ -91,20 +90,20 @@ function DashboardLayout() {
           <div className="breadcrumbs">
             <span>Рабочее пространство</span>
             <span>/</span>
-            <strong>{isOwner ? 'Владелец' : 'Выгульщик'}</strong>
+            <strong>{roleLabel}</strong>
           </div>
           <div className="topbar-right">
             <div className="user-chip">
               <div className="mini-avatar">{user?.name?.[0] || 'U'}</div>
               <div>
                 <strong>{user?.name || 'Пользователь'}</strong>
-                <span>{isOwner ? 'Владелец' : 'Исполнитель'}</span>
+                <span>{roleLabel}</span>
               </div>
             </div>
           </div>
         </header>
         <div className="workspace">
-          <Outlet /> 
+          <Outlet />
         </div>
       </main>
     </div>
@@ -116,9 +115,8 @@ export const useToast = () => useContext(ToastContext);
 
 function ToastProvider({ children }) {
   const [toast, setToast] = useState(null);
-  
   const showToast = (message, type = 'success') => setToast({ message, type });
-  
+
   return (
     <ToastContext.Provider value={showToast}>
       {children}
@@ -135,19 +133,17 @@ export default function App() {
 
       <Route element={<RequireAuth />}>
         <Route element={<ToastProvider><DashboardLayout /></ToastProvider>}>
-          
           <Route path="/owner" element={<OwnerDashboard />} />
           <Route path="/pets" element={<MyPets />} />
           <Route path="/create-order" element={<CreateOrder />} />
           <Route path="/walker" element={<WalkerDashboard />} />
-          <Route path="/profile" element={<Profile />} /> 
+          <Route path="/profile" element={<Profile />} />
           <Route path="/orders" element={<MyOrders />} />
           <Route path="/messages" element={<PlaceholderPage />} />
           <Route path="/availability" element={<PlaceholderPage />} />
           <Route path="/services" element={<PlaceholderPage />} />
           <Route path="/support" element={<SupportDashboard />} />
           <Route path="/announcements" element={<AnnouncementsPage />} />
-          
         </Route>
       </Route>
 

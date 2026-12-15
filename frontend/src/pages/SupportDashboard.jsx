@@ -1,228 +1,305 @@
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
+import { Navigate } from 'react-router-dom';
 import apiClient from '../api/client';
 import { useAuth } from '../api/context/AuthContext';
 import { useToast } from '../App';
-import TicketChat from '../components/TicketChat';
+import { Icon } from '../components/Icon';
 
 export default function SupportDashboard() {
-    const { user } = useAuth(); // Получаем пользователя
-    const showToast = useToast();
+  const { user } = useAuth();
+  const showToast = useToast();
 
-    const [tickets, setTickets] = useState([]);
-    const [count, setCount] = useState(0);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const [filter, setFilter] = useState('All');
-    const [openChatTicketId, setOpenChatTicketId] = useState(null);
+  const [tab, setTab] = useState('tickets'); // tickets | announcements | users
 
-    // Состояния для формы
-    const [subject, setSubject] = useState('');
-    const [message, setMessage] = useState('');
-    const [isSubmitting, setIsSubmitting] = useState(false);
+  // Тикеты
+  const [tickets, setTickets] = useState([]);
+  const [selectedTicket, setSelectedTicket] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [newMessage, setNewMessage] = useState('');
 
-    const isSupport = user?.role === 'Admin' || user?.role === 'Support';
+  // Объявления
+  const [announcements, setAnnouncements] = useState([]);
 
-    // Загрузка данных
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                const [ticketsRes, countRes] = await Promise.all([
-                    apiClient.get('/Support/tickets'),
-                    apiClient.get('/Support/tickets/count').catch(() => ({ data: { count: 0 } })) // Счетчик может быть недоступен обычному юзеру
-                ]);
-                setTickets(ticketsRes.data);
-                setCount(countRes.data?.count || 0);
-            } catch (err) {
-                console.error(err);
-                setError('Ошибка загрузки данных.');
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchData();
-    }, []);
+  // Пользователи
+  const [users, setUsers] = useState([]);
+  const [search, setSearch] = useState('');
 
-    // Отправка нового тикета
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setIsSubmitting(true);
-        try {
-            await apiClient.post('/Support/tickets', { subject, message });
-            setSubject('');
-            setMessage('');
+  const role = user?.role?.toLowerCase();
+  const isStaff = role === 'support' || role === 'admin';
 
-            // Обновляем список после отправки
-            const res = await apiClient.get('/Support/tickets');
-            setTickets(res.data);
+  const fetchTickets = async () => {
+    try {
+      const { data } = await apiClient.get('/Support/tickets');
+      setTickets(data);
+    } catch {
+      showToast('Ошибка загрузки тикетов', 'error');
+    }
+  };
 
-            showToast('Обращение создано!');
-        } catch (err) {
-            showToast('Ошибка при создании обращения.');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
+  const fetchAnnouncements = async () => {
+    try {
+      const { data } = await apiClient.get('/Announcements');
+      setAnnouncements(data);
+    } catch {
+      showToast('Ошибка загрузки объявлений', 'error');
+    }
+  };
 
-    const handleStatusChange = async (ticketId, newStatus) => {
-        try {
-            await apiClient.patch(`/Support/tickets/${ticketId}/status`, { status: newStatus });
-            // Обновляем список после смены статуса
-            const res = await apiClient.get('/Support/tickets');
-            setTickets(res.data);
-            showToast('Статус обновлен!', 'success');
-        } catch (err) {
-            showToast('Ошибка при смене статуса.');
-        }
-    };
+  const fetchUsers = async () => {
+    try {
+      const { data } = await apiClient.get(`/Users/staff/list?search=${encodeURIComponent(search)}`);
+      setUsers(data);
+    } catch {
+      showToast('Ошибка загрузки пользователей', 'error');
+    }
+  };
 
-    // Фильтруем тикеты в зависимости от выбранного статуса
-    const filteredTickets = tickets.filter(ticket => {
-        if (filter === 'All') return true;
-        return ticket.status === filter;
-    });
+  useEffect(() => {
+    if (tab === 'tickets') fetchTickets();
+    if (tab === 'announcements') fetchAnnouncements();
+    if (tab === 'users') fetchUsers();
+  }, [tab]);
 
-    if (loading) return <div style={{ padding: '20px' }}>Загрузка...</div>;
-    if (error) return <div style={{ padding: '20px', color: 'red' }}>{error}</div>;
+  const openTicket = async (ticket) => {
+    setSelectedTicket(ticket);
+    try {
+      const { data } = await apiClient.get(`/Support/tickets/${ticket.id}/messages`);
+      setMessages(data);
+    } catch {
+      showToast('Ошибка загрузки сообщений', 'error');
+    }
+  };
 
-    return (
-        <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-            <h1>{isSupport ? 'Панель поддержки' : 'Мои обращения'}</h1>
+  const sendMessage = async (e) => {
+    e.preventDefault();
+    if (!newMessage.trim() || !selectedTicket) return;
+    try {
+      await apiClient.post(`/Support/tickets/${selectedTicket.id}/messages`, { text: newMessage });
+      setNewMessage('');
+      const { data } = await apiClient.get(`/Support/tickets/${selectedTicket.id}/messages`);
+      setMessages(data);
+    } catch {
+      showToast('Ошибка отправки', 'error');
+    }
+  };
 
-            {/* Счётчик (показываем только админам) */}
-            {isSupport && (
-                <div style={{ marginBottom: '20px', padding: '15px', background: '#f5f5f5', borderRadius: '8px' }}>
-                    <strong>Новых обращений: </strong>
-                    <span style={{ color: count > 0 ? 'red' : 'green', fontSize: '1.2em', fontWeight: 'bold' }}>
-            {count}
-          </span>
-                </div>
-            )}
+  const updateTicketStatus = async (status) => {
+    if (!selectedTicket) return;
+    try {
+      await apiClient.patch(`/Support/tickets/${selectedTicket.id}/status`, { status });
+      showToast('Статус обновлён');
+      fetchTickets();
+    } catch {
+      showToast('Ошибка смены статуса', 'error');
+    }
+  };
 
-            {/* Форма создания тикета (доступна всем) */}
-            <form onSubmit={handleSubmit} className="auth-form" style={{ marginBottom: '30px', padding: '20px', background: '#fff', borderRadius: '8px', border: '1px solid #e0e0e0' }}>
-                <h3 style={{ marginTop: 0, marginBottom: '15px' }}>Создать обращение</h3>
+  const moderate = async (id, action) => {
+    try {
+      await apiClient.put(`/Announcements/${id}/moderate`, { action });
+      showToast(action === 'approve' ? 'Объявление одобрено' : 'Объявление отклонено');
+      fetchAnnouncements();
+    } catch {
+      showToast('Ошибка модерации', 'error');
+    }
+  };
 
-                <label>
-                    Тема
-                    <input
-                        type="text"
-                        value={subject}
-                        onChange={(e) => setSubject(e.target.value)}
-                        required
-                        placeholder="Например, проблема с заказом"
-                    />
-                </label>
+  const warnUser = async (id) => {
+    const message = prompt('Текст предупреждения:');
+    if (!message) return;
+    try {
+      await apiClient.post(`/Users/${id}/warn`, { message });
+      showToast('Предупреждение отправлено');
+      fetchUsers();
+    } catch {
+      showToast('Ошибка', 'error');
+    }
+  };
 
-                <label>
-                    Сообщение
-                    <textarea
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        required
-                        rows="3"
-                        placeholder="Опишите проблему..."
-                        style={{ 
-                            resize: 'vertical',
-                            width: '100%',
-                            padding: '10px',
-                            border: '1px solid #ccc',
-                            borderRadius: '4px',
-                            fontFamily: 'inherit',
-                            fontSize: 'inherit',
-                            boxSizing: 'border-box'
-                        }}
-                    />
-                </label>
+  const blockUser = async (id) => {
+    const reason = prompt('Причина блокировки:');
+    if (!reason) return;
+    try {
+      await apiClient.post(`/Users/${id}/block`, { reason });
+      showToast('Пользователь заблокирован');
+      fetchUsers();
+    } catch {
+      showToast('Ошибка', 'error');
+    }
+  };
 
-                <button className="auth-submit" type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? 'Отправка...' : 'Отправить'} <span>→</span>
-                </button>
-            </form>
+  const unblockUser = async (id) => {
+    try {
+      await apiClient.post(`/Users/${id}/unblock`);
+      showToast('Пользователь разблокирован');
+      fetchUsers();
+    } catch {
+      showToast('Ошибка', 'error');
+    }
+  };
 
-            {/* Список тикетов */}
-            <h2>{isSupport ? 'Все обращения' : 'История моих обращений'}</h2>
+  if (!isStaff) return <Navigate to="/" replace />;
 
-            {/* Панель фильтров */}
-            <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
-                {[
-                    { key: 'All', label: 'Все' },
-                    { key: 'New', label: 'Новые' },
-                    { key: 'InProgress', label: 'В работе' },
-                    { key: 'Closed', label: 'Закрытые' }
-                ].map((btn) => (
-                    <button
-                        key={btn.key}
-                        onClick={() => setFilter(btn.key)}
-                        style={{
-                            padding: '6px 12px',
-                            borderRadius: '20px',
-                            border: '1px solid #ccc',
-                            background: filter === btn.key ? '#5d9468' : '#fff',
-                            color: filter === btn.key ? '#fff' : '#333',
-                            cursor: 'pointer',
-                            fontWeight: filter === btn.key ? 'bold' : 'normal',
-                            transition: 'all 0.2s'
-                        }}
-                    >
-                        {btn.label}
-                    </button>
-                ))}
-            </div>
-            
-            {filteredTickets.length === 0 ? (
-                <p>Обращений пока нет.</p>
-            ) : (
-                <ul style={{ listStyle: 'none', padding: 0 }}>
-                    {filteredTickets.map((ticket) => (
-                        <li key={ticket.id} style={{ border: '1px solid #ddd', padding: '15px', marginBottom: '15px', borderRadius: '8px', background: '#fff' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                                <h3 style={{ margin: 0 }}>{ticket.subject}</h3>
-                                <span style={{
-                                    padding: '3px 8px', borderRadius: '12px', fontSize: '0.8em', fontWeight: 'bold',
-                                    background: ticket.status === 'New' ? '#ffebee' : (ticket.status === 'InProgress' ? '#fff3e0' : '#e8f5e9'),
-                                    color: ticket.status === 'New' ? '#c62828' : (ticket.status === 'InProgress' ? '#ef6c00' : '#2e7d32')
-                                }}>
-                  {ticket.status}
-                </span>
-                            </div>
-                            <p style={{ margin: '0 0 10px 0', color: '#555' }}>{ticket.message}</p>
-                            <small style={{ color: '#888' }}>
-                                {isSupport && ticket.user && `От: ${ticket.user.name} | `}
-                                Дата: {new Date(ticket.createdAt).toLocaleString()}
-                            </small>
-                            <div style={{ marginTop: '10px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                                {isSupport && ticket.status !== 'Closed' && (
-                                    <>
-                                        {ticket.status === 'New' && (
-                                            <button
-                                                onClick={() => handleStatusChange(ticket.id, 'InProgress')}
-                                                style={{ padding: '5px 10px', cursor: 'pointer', background: '#fff3e0', border: '1px solid #ef6c00', color: '#ef6c00', borderRadius: '4px' }}
-                                            >
-                                                Взять в работу
-                                            </button>
-                                        )}
-                                        <button
-                                            onClick={() => handleStatusChange(ticket.id, 'Closed')}
-                                            style={{ padding: '5px 10px', cursor: 'pointer', background: '#e8f5e9', border: '1px solid #2e7d32', color: '#2e7d32', borderRadius: '4px' }}
-                                        >
-                                            Закрыть
-                                        </button>
-                                    </>
-                                )}
-                                <button
-                                    onClick={() => setOpenChatTicketId(openChatTicketId === ticket.id ? null : ticket.id)}
-                                    style={{ padding: '5px 10px', cursor: 'pointer', background: '#e3f2fd', border: '1px solid #1976d2', color: '#1976d2', borderRadius: '4px' }}
-                                >
-                                    {openChatTicketId === ticket.id ? 'Скрыть чат' : 'Чат'}
-                                </button>
-                            </div>
-                            {openChatTicketId === ticket.id && (
-                                <TicketChat ticketId={ticket.id} onClose={() => setOpenChatTicketId(null)} />
-                            )}
-                        </li>
-                    ))}
-                </ul>
-            )}
+  return (
+    <div className="content-page">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">ПАНЕЛЬ СОТРУДНИКА</p>
+          <h1>Поддержка и модерация</h1>
+          <p className="page-subtitle">Обращения пользователей, объявления и управление аккаунтами.</p>
         </div>
-    );
+      </div>
+
+      {/* Вкладки */}
+      <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
+        <button className={`button ${tab === 'tickets' ? 'button-primary' : 'button-quiet'}`} onClick={() => setTab('tickets')}>
+          <Icon name="chat" size={16} /> Обращения
+        </button>
+        <button className={`button ${tab === 'announcements' ? 'button-primary' : 'button-quiet'}`} onClick={() => setTab('announcements')}>
+          <Icon name="calendar" size={16} /> Объявления
+        </button>
+        <button className={`button ${tab === 'users' ? 'button-primary' : 'button-quiet'}`} onClick={() => setTab('users')}>
+          <Icon name="user" size={16} /> Пользователи
+        </button>
+      </div>
+
+      {/* ТИКЕТЫ */}
+      {tab === 'tickets' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: '20px' }}>
+          <div className="table-card" style={{ padding: '10px' }}>
+            {tickets.length === 0 ? (
+              <div style={{ padding: '20px', color: '#888' }}>Обращений нет</div>
+            ) : tickets.map(t => (
+              <div
+                key={t.id}
+                onClick={() => openTicket(t)}
+                style={{
+                  padding: '10px',
+                  cursor: 'pointer',
+                  borderBottom: '1px solid #eee',
+                  background: selectedTicket?.id === t.id ? '#f0f7f2' : 'transparent'
+                }}
+              >
+                <strong style={{ display: 'block', fontSize: '13px' }}>{t.subject}</strong>
+                <span style={{ fontSize: '11px', color: '#888' }}>{t.userName} · {t.status}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="table-card" style={{ padding: '20px' }}>
+            {selectedTicket ? (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                  <div>
+                    <h3 style={{ margin: 0 }}>{selectedTicket.subject}</h3>
+                    <span style={{ fontSize: '12px', color: '#888' }}>Статус: {selectedTicket.status}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '5px' }}>
+                    <button className="button button-quiet" onClick={() => updateTicketStatus('InProgress')}>В работу</button>
+                    <button className="button button-quiet" onClick={() => updateTicketStatus('Closed')}>Закрыть</button>
+                  </div>
+                </div>
+
+                <div style={{ maxHeight: '320px', overflowY: 'auto', background: '#f9f9f9', padding: '12px', borderRadius: '10px', marginBottom: '15px' }}>
+                  {messages.map(m => (
+                    <div key={m.id} style={{ marginBottom: '10px', textAlign: m.isSupportMessage ? 'right' : 'left' }}>
+                      <div style={{
+                        display: 'inline-block',
+                        padding: '8px 12px',
+                        borderRadius: '12px',
+                        background: m.isSupportMessage ? 'var(--green)' : '#fff',
+                        color: m.isSupportMessage ? '#fff' : '#333',
+                        fontSize: '13px'
+                      }}>
+                        {m.text}
+                      </div>
+                      <div style={{ fontSize: '10px', color: '#888' }}>{m.userName}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <form onSubmit={sendMessage} style={{ display: 'flex', gap: '10px' }}>
+                  <input
+                    value={newMessage}
+                    onChange={e => setNewMessage(e.target.value)}
+                    placeholder="Написать ответ..."
+                    style={{ flex: 1, padding: '10px', borderRadius: '8px', border: '1px solid #ddd' }}
+                  />
+                  <button type="submit" className="button button-primary">Отправить</button>
+                </form>
+              </>
+            ) : (
+              <div style={{ textAlign: 'center', color: '#888', padding: '30px' }}>Выберите обращение слева</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ОБЪЯВЛЕНИЯ */}
+      {tab === 'announcements' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+          {announcements.length === 0 ? (
+            <div className="placeholder-card">Объявлений нет</div>
+          ) : announcements.map(a => (
+            <div key={a.id} className="table-card" style={{ padding: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '15px' }}>
+              <div style={{ flex: 1 }}>
+                <strong>{a.title}</strong>
+                <div style={{ fontSize: '12px', color: '#888' }}>
+                  {a.authorName} · {new Date(a.createdAt).toLocaleString('ru-RU')} ·{' '}
+                  <span style={{ color: a.status === 'Approved' ? '#2e7d32' : a.status === 'Rejected' ? '#c62828' : '#ef6c00' }}>
+                    {a.status === 'Pending' ? 'На модерации' : a.status === 'Approved' ? 'Одобрено' : 'Отклонено'}
+                  </span>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                {a.status !== 'Approved' && (
+                  <button className="button button-primary" onClick={() => moderate(a.id, 'approve')}>Одобрить</button>
+                )}
+                {a.status !== 'Rejected' && (
+                  <button className="button" style={{ background: '#ffebee', color: '#c62828' }} onClick={() => moderate(a.id, 'reject')}>Отклонить</button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ПОЛЬЗОВАТЕЛИ */}
+      {tab === 'users' && (
+        <div>
+          <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Поиск по имени или email"
+              style={{ flex: 1, padding: '10px', borderRadius: '8px', border: '1px solid #ddd' }}
+            />
+            <button className="button button-primary" onClick={fetchUsers}>Найти</button>
+          </div>
+
+          <div className="table-card">
+            {users.map(u => (
+              <div key={u.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 15px', borderBottom: '1px solid #eee' }}>
+                <div>
+                  <strong>{u.name}</strong>{' '}
+                  <span style={{ color: '#888', fontSize: '12px' }}>{u.email}</span>
+                  <div style={{ fontSize: '11px', color: u.isBlocked ? '#c62828' : '#2e7d32' }}>
+                    {u.role} · {u.isBlocked ? 'ЗАБЛОКИРОВАН' : 'Активен'} · Предупреждений: {u.warningCount}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button className="button button-quiet" onClick={() => warnUser(u.id)} title="Предупредить">⚠️</button>
+                  {u.isBlocked ? (
+                    <button className="button button-quiet" onClick={() => unblockUser(u.id)}>Разблокировать</button>
+                  ) : (
+                    <button className="button" style={{ background: '#ffebee', color: '#c62828' }} onClick={() => blockUser(u.id)}>Заблокировать</button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

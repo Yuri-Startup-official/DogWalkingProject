@@ -4,13 +4,18 @@ import { useAuth } from '../api/context/AuthContext';
 import { useToast } from '../App';
 import { Icon } from '../components/Icon';
 import { CreateAnnouncementModal } from '../components/CreateAnnouncementModal';
+import { AnnouncementDetailsModal } from '../components/AnnouncementDetailsModal';
 
 export default function AnnouncementsPage() {
   const { user } = useAuth();
   const [announcements, setAnnouncements] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingAnnouncement, setEditingAnnouncement] = useState(null);
+  const [selected, setSelected] = useState(null);
   const showToast = useToast();
+
+  const isModerator = user?.role?.toLowerCase() === 'support' || user?.role?.toLowerCase() === 'admin';
 
   const fetchAnnouncements = async () => {
     try {
@@ -24,112 +29,126 @@ export default function AnnouncementsPage() {
     }
   };
 
-  useEffect(() => {
-    fetchAnnouncements();
-  }, []);
+  useEffect(() => { fetchAnnouncements(); }, []);
 
-  // Функция модерации (появится только у админов)
   const handleModerate = async (id, action) => {
     try {
       await apiClient.put(`/Announcements/${id}/moderate`, { action });
       showToast(action === 'approve' ? 'Объявление одобрено' : 'Объявление отклонено');
+      setSelected(null);
       fetchAnnouncements();
     } catch (err) {
       showToast('Ошибка модерации', 'error');
     }
   };
 
-  const isModerator = user?.role?.toLowerCase() === 'admin' || user?.role?.toLowerCase() === 'support';
+  const handleDelete = async (id) => {
+    if (!window.confirm('Удалить объявление? Это действие нельзя отменить.')) return;
+    try {
+      await apiClient.delete(`/Announcements/${id}`);
+      showToast('Объявление удалено');
+      setSelected(null);
+      fetchAnnouncements();
+    } catch (err) {
+      showToast('Ошибка удаления', 'error');
+    }
+  };
+
+  const handleEdit = (post) => {
+    setSelected(null);
+    setEditingAnnouncement(post);
+    setIsModalOpen(true);
+  };
+
+  const openCreateModal = () => {
+    setEditingAnnouncement(null);
+    setIsModalOpen(true);
+  };
 
   return (
-    <div className="content-page" style={{ maxWidth: '800px', margin: '0 auto' }}>
+    <div className="content-page" style={{ maxWidth: '1000px', margin: '0 auto' }}>
       <div className="page-heading">
         <div>
           <p className="eyebrow">СООБЩЕСТВО</p>
           <h1>Доска объявлений</h1>
-          <p className="page-subtitle">Новости, полезные советы и объявления от пользователей.</p>
+          <p className="page-subtitle">Новости, советы и объявления пользователей.</p>
         </div>
-        <button className="button button-primary" onClick={() => setIsModalOpen(true)}>
-          <Icon name="plus" size={17} /> Создать объявление
+        <button className="button button-primary" onClick={openCreateModal}>
+          <Icon name="plus" size={17} /> Создать
         </button>
       </div>
 
       {isLoading ? (
-        <div style={{ padding: '40px', textAlign: 'center' }}>Загрузка ленты...</div>
+        <div style={{ padding: '40px', textAlign: 'center' }}>Загрузка...</div>
       ) : announcements.length === 0 ? (
         <div className="placeholder-card">
           <div className="placeholder-icon"><Icon name="chat" size={24} /></div>
           <h2>Пока нет объявлений</h2>
-          <p>Станьте первым, кто поделится новостью!</p>
+          <p>Станьте первым!</p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
           {announcements.map((post) => (
-            <article key={post.id} className="pet-card" style={{ padding: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div className="mini-avatar" style={{ width: '40px', height: '40px' }}>
-                    {post.authorPhoto ? <img src={post.authorPhoto} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} /> : '👤'}
-                  </div>
-                  <div>
-                    <strong style={{ display: 'block', fontSize: '14px' }}>{post.authorName}</strong>
-                    <span style={{ fontSize: '11px', color: '#888' }}>{new Date(post.createdAt).toLocaleString('ru-RU')}</span>
-                  </div>
-                </div>
-                
-                {/* Статус для модераторов и автора */}
-                {(isModerator || (post.status !== 'Approved' && post.authorName === user?.name)) && (
-                  <span style={{ 
-                    padding: '4px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: 'bold',
-                    background: post.status === 'Rejected' ? '#ffebee' : '#fff3e0',
-                    color: post.status === 'Rejected' ? '#c62828' : '#ef6c00'
-                  }}>
-                    {post.status === 'Pending' ? 'На модерации' : post.status === 'Rejected' ? 'Отклонено' : post.status}
-                  </span>
-                )}
-              </div>
-
-              <h2 style={{ margin: '0 0 10px', fontSize: '20px' }}>{post.title}</h2>
-              
-              {/* Вывод картинок*/}
+            <article
+              key={post.id}
+              onClick={() => setSelected(post)}
+              style={{ border: '1px solid #eee', borderRadius: '16px', overflow: 'hidden', background: '#fff', cursor: 'pointer', transition: 'transform 0.2s', display: 'flex', flexDirection: 'column' }}
+              onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-4px)'}
+              onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+            >
               {post.imageUrls && post.imageUrls.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '15px' }}>
-                  {post.imageUrls.map((fileName, idx) => (
-                    <img 
-                      key={idx} 
-                      src={`http://localhost:5199/api/Announcements/image/${fileName}`} 
-                      alt="Медиа" 
-                      style={{ 
-                        width: '100%', 
-                        height: 'auto',
-                        maxHeight: '600px', 
-                        objectFit: 'contain',
-                        borderRadius: '12px',
-                        background: '#f5f5f5'
-                      }} 
-                    />
-                  ))}
+                <div style={{ width: '100%', height: '180px', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <img
+                    src={`http://localhost:5199/api/Announcements/image/${post.imageUrls[0]}`}
+                    alt={post.title}
+                    style={{ width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'center' }}
+                  />
                 </div>
               )}
-              
-              <p style={{ fontSize: '14px', lineHeight: '1.6', color: '#444', whiteSpace: 'pre-wrap' }}>{post.content}</p>
-
-              {/* Кнопки модерации (только для Pending и модераторов) */}
-              {isModerator && post.status === 'Pending' && (
-                <div style={{ marginTop: '15px', paddingTop: '15px', borderTop: '1px solid #eee', display: 'flex', gap: '10px' }}>
-                  <button className="button button-primary" onClick={() => handleModerate(post.id, 'approve')}>Одобрить</button>
-                  <button className="button" style={{ background: '#ffebee', color: '#c62828' }} onClick={() => handleModerate(post.id, 'reject')}>Отклонить</button>
+              <div style={{ padding: '16px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '11px', color: '#888' }}>{new Date(post.createdAt).toLocaleDateString('ru-RU')}</span>
+                  {isModerator && post.status !== 'Approved' && (
+                    <span style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '6px', background: post.status === 'Pending' ? '#fff3e0' : '#ffebee', color: post.status === 'Pending' ? '#ef6c00' : '#c62828' }}>
+                      {post.status === 'Pending' ? 'На модерации' : 'Отклонено'}
+                    </span>
+                  )}
                 </div>
-              )}
+                <h3 style={{ margin: '0 0 8px', fontSize: '18px', lineHeight: '1.3' }}>{post.title}</h3>
+                <p style={{ margin: 0, fontSize: '13px', color: '#555', lineHeight: '1.5', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', flex: 1 }}>
+                  {post.content}
+                </p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '12px' }}>
+                  <div className="mini-avatar" style={{ width: '28px', height: '28px', fontSize: '12px' }}>
+                    {post.authorPhoto
+                      ? <img src={post.authorPhoto} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                      : '👤'}
+                  </div>
+                  <span style={{ fontSize: '12px', color: '#666' }}>{post.authorName}</span>
+                </div>
+              </div>
             </article>
           ))}
         </div>
       )}
 
       {isModalOpen && (
-        <CreateAnnouncementModal 
-          onClose={() => setIsModalOpen(false)} 
-          onSuccess={fetchAnnouncements} 
+        <CreateAnnouncementModal
+          onClose={() => { setIsModalOpen(false); setEditingAnnouncement(null); }}
+          onSuccess={fetchAnnouncements}
+          initialData={editingAnnouncement}
+        />
+      )}
+
+      {selected && (
+        <AnnouncementDetailsModal
+          announcement={selected}
+          onClose={() => setSelected(null)}
+          isModerator={isModerator}
+          onModerate={handleModerate}
+          canManage={isModerator || selected.authorId === user?.id}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
         />
       )}
     </div>
