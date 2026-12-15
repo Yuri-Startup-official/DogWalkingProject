@@ -59,7 +59,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("AuthorId");
 
-                    b.ToTable("Announcements", (string)null);
+                    b.ToTable("Announcements");
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.Dog", b =>
@@ -122,7 +122,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.ToTable("Dogs", (string)null);
+                    b.ToTable("Dogs");
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.Order", b =>
@@ -227,7 +227,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("WalkerId");
 
-                    b.ToTable("Orders", (string)null);
+                    b.ToTable("Orders");
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.OrderApplication", b =>
@@ -258,7 +258,7 @@ namespace DogWalkingApp.Api.Migrations
                     b.HasIndex("OrderId", "WalkerId")
                         .IsUnique();
 
-                    b.ToTable("OrderApplications", (string)null);
+                    b.ToTable("OrderApplications");
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.Review", b =>
@@ -296,7 +296,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("ReviewerId");
 
-                    b.ToTable("Reviews", (string)null);
+                    b.ToTable("Reviews");
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.SupportMessage", b =>
@@ -326,7 +326,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("SupportMessages", (string)null);
+                    b.ToTable("SupportMessages");
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.SupportTicket", b =>
@@ -359,7 +359,7 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("SupportTickets", (string)null);
+                    b.ToTable("SupportTickets");
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.User", b =>
@@ -376,6 +376,12 @@ namespace DogWalkingApp.Api.Migrations
                     b.Property<DateTime?>("BirthDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("BlockedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("BlockedReason")
+                        .HasColumnType("text");
+
                     b.Property<string>("City")
                         .HasColumnType("text");
 
@@ -385,6 +391,9 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.Property<string>("Gender")
                         .HasColumnType("text");
+
+                    b.Property<bool>("IsBlocked")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -401,9 +410,12 @@ namespace DogWalkingApp.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("WarningCount")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.UserSession", b =>
@@ -437,7 +449,38 @@ namespace DogWalkingApp.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("UserSessions", (string)null);
+                    b.ToTable("UserSessions");
+                });
+
+            modelBuilder.Entity("DogWalkingApp.Api.Models.Warning", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("IssuedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssuedById");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Warnings");
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.Announcement", b =>
@@ -542,7 +585,7 @@ namespace DogWalkingApp.Api.Migrations
             modelBuilder.Entity("DogWalkingApp.Api.Models.SupportMessage", b =>
                 {
                     b.HasOne("DogWalkingApp.Api.Models.SupportTicket", "SupportTicket")
-                        .WithMany()
+                        .WithMany("Messages")
                         .HasForeignKey("SupportTicketId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -580,9 +623,32 @@ namespace DogWalkingApp.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("DogWalkingApp.Api.Models.Warning", b =>
+                {
+                    b.HasOne("DogWalkingApp.Api.Models.User", "IssuedBy")
+                        .WithMany()
+                        .HasForeignKey("IssuedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DogWalkingApp.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("IssuedBy");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("DogWalkingApp.Api.Models.Order", b =>
                 {
                     b.Navigation("Applications");
+                });
+
+            modelBuilder.Entity("DogWalkingApp.Api.Models.SupportTicket", b =>
+                {
+                    b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618
         }

@@ -15,4 +15,10 @@ public class User
     public string? Gender { get; set; }
     public string? City { get; set; }
     public string? About { get; set; }
+    
+    // Новые поля для безопасности
+    public bool IsBlocked { get; set; } = false;
+    public DateTime? BlockedAt { get; set; }
+    public string? BlockedReason { get; set; }
+    public int WarningCount { get; set; } = 0;
 }

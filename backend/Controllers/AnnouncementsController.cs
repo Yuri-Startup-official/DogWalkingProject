@@ -17,58 +17,23 @@ public class AnnouncementsController : ControllerBase
     public AnnouncementsController(AppDbContext context) { _context = context; }
 
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private bool IsModerator => User.IsInRole("Support") || User.IsInRole("Admin");
 
-    public class CreateAnnouncementDto
-    {
-        [Required]
-        [MaxLength(150)]
-        public string Title { get; set; } = string.Empty;
+    public class ModerateDto { [Required] public string Action { get; set; } = string.Empty; }
 
-        [Required]
-        [MaxLength(2000)]
-        public string Content { get; set; } = string.Empty;
-    }
-
-        // 1. Создание объявления
     [HttpPost]
     public async Task<IActionResult> CreateAnnouncement([FromForm] List<IFormFile>? files)
     {
         var title = Request.Form["title"].ToString().Trim();
         var content = Request.Form["content"].ToString().Trim();
 
-        if (string.IsNullOrWhiteSpace(title))
-            return BadRequest("Заголовок не может быть пустым.");
-        if (title.Length > 150)
-            return BadRequest("Заголовок не должен превышать 150 символов.");
-        if (string.IsNullOrWhiteSpace(content))
-            return BadRequest("Текст объявления не может быть пустым.");
-        if (content.Length > 2000)
-            return BadRequest("Текст объявления не должен превышать 2000 символов.");
+        if (string.IsNullOrWhiteSpace(title)) return BadRequest("Заголовок не может быть пустым.");
+        if (title.Length > 150) return BadRequest("Заголовок не должен превышать 150 символов.");
+        if (string.IsNullOrWhiteSpace(content)) return BadRequest("Текст объявления не может быть пустым.");
+        if (content.Length > 2000) return BadRequest("Текст объявления не должен превышать 2000 символов.");
 
-        var imageUrls = new List<string>();
-
-        if (files != null && files.Any())
-        {
-            var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "Storage", "Announcements");
-            if (!Directory.Exists(uploadPath)) Directory.CreateDirectory(uploadPath);
-
-            foreach (var file in files)
-            {
-                if (!FileValidator.IsValidImage(file))
-                    return BadRequest("Один из файлов не является допустимым изображением.");
-
-                if (file.Length > 5 * 1024 * 1024)
-                    return BadRequest("Файл слишком большой. Максимум 5 МБ.");
-
-                var fileName = $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
-                var filePath = Path.Combine(uploadPath, fileName);
-
-                using var stream = new FileStream(filePath, FileMode.Create);
-                await file.CopyToAsync(stream);
-
-                imageUrls.Add(fileName);
-            }
-        }
+        var imageUrls = await SaveFiles(files);
+        if (imageUrls == null) return BadRequest("Один из файлов не является допустимым изображением или слишком большой.");
 
         var announcement = new Announcement
         {
@@ -76,25 +41,83 @@ public class AnnouncementsController : ControllerBase
             Title = title,
             Content = content,
             ImageUrls = imageUrls,
-            Status = "Approved"
+            Status = "Pending"
         };
 
         _context.Announcements.Add(announcement);
         await _context.SaveChangesAsync();
-
-        return Ok(new { message = "Объявление опубликовано!", id = announcement.Id });
+        return Ok(new { message = "Объявление отправлено на модерацию!", id = announcement.Id });
     }
 
-    // 2. Получение ленты
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> UpdateAnnouncement(int id, [FromForm] List<IFormFile>? files)
+    {
+        var announcement = await _context.Announcements.FindAsync(id);
+        if (announcement == null) return NotFound("Объявление не найдено.");
+
+        if (announcement.AuthorId != CurrentUserId && !IsModerator)
+            return Forbid("Вы не можете редактировать это объявление.");
+
+        var title = Request.Form["title"].ToString().Trim();
+        var content = Request.Form["content"].ToString().Trim();
+
+        if (string.IsNullOrWhiteSpace(title)) return BadRequest("Заголовок не может быть пустым.");
+        if (title.Length > 150) return BadRequest("Заголовок не должен превышать 150 символов.");
+        if (string.IsNullOrWhiteSpace(content)) return BadRequest("Текст объявления не может быть пустым.");
+        if (content.Length > 2000) return BadRequest("Текст объявления не должен превышать 2000 символов.");
+
+        announcement.Title = title;
+        announcement.Content = content;
+
+        // Если загружены новые файлы — заменяем старые
+        if (files != null && files.Any())
+        {
+            var newUrls = await SaveFiles(files);
+            if (newUrls == null) return BadRequest("Один из файлов не является допустимым изображением или слишком большой.");
+
+            DeleteFiles(announcement.ImageUrls);
+            announcement.ImageUrls = newUrls;
+        }
+
+        // Если редактирует не модератор — снова отправляем на модерацию
+        if (!IsModerator) announcement.Status = "Pending";
+
+        await _context.SaveChangesAsync();
+        return Ok(new { message = "Объявление обновлено!" });
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> DeleteAnnouncement(int id)
+    {
+        var announcement = await _context.Announcements.FindAsync(id);
+        if (announcement == null) return NotFound("Объявление не найдено.");
+
+        if (announcement.AuthorId != CurrentUserId && !IsModerator)
+            return Forbid("Вы не можете удалить это объявление.");
+
+        DeleteFiles(announcement.ImageUrls);
+        _context.Announcements.Remove(announcement);
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
     [HttpGet]
     public async Task<IActionResult> GetAnnouncements()
     {
-        var posts = await _context.Announcements
+        var query = _context.Announcements.AsQueryable();
+
+        if (!IsModerator)
+        {
+            query = query.Where(a => a.Status == "Approved" || a.AuthorId == CurrentUserId);
+        }
+
+        var posts = await query
             .OrderByDescending(a => a.CreatedAt)
             .Include(a => a.Author)
             .Select(a => new
             {
                 a.Id,
+                a.AuthorId, // <-- добавлено
                 a.Title,
                 a.Content,
                 a.ImageUrls,
@@ -108,19 +131,31 @@ public class AnnouncementsController : ControllerBase
         return Ok(posts);
     }
 
-    // 3. Эндпоинт для безопасной выдачи картинок
+    [Authorize(Roles = "Support,Admin")]
+    [HttpPut("{id:int}/moderate")]
+    public async Task<IActionResult> ModerateAnnouncement(int id, [FromBody] ModerateDto dto)
+    {
+        var announcement = await _context.Announcements.FindAsync(id);
+        if (announcement == null) return NotFound("Объявление не найдено.");
+
+        if (dto.Action == "approve") announcement.Status = "Approved";
+        else if (dto.Action == "reject") announcement.Status = "Rejected";
+        else return BadRequest("Неизвестное действие. Используйте 'approve' или 'reject'.");
+
+        await _context.SaveChangesAsync();
+        return Ok(new { message = $"Объявление {announcement.Status}" });
+    }
+
     [AllowAnonymous]
     [HttpGet("image/{fileName}")]
     public IActionResult GetImage(string fileName)
     {
-        // Защита от Directory Traversal (чтобы не запросили ../../secret.txt)
         if (fileName.Contains("..") || fileName.Contains("/") || fileName.Contains("\\"))
             return BadRequest("Недопустимое имя файла.");
 
         var filePath = Path.Combine(Directory.GetCurrentDirectory(), "Storage", "Announcements", fileName);
         if (!System.IO.File.Exists(filePath)) return NotFound("Файл не найден.");
 
-        // Определяем MIME-тип по расширению
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         var contentType = extension switch
         {
@@ -128,7 +163,54 @@ public class AnnouncementsController : ControllerBase
             ".webp" => "image/webp",
             _ => "image/jpeg"
         };
-
         return PhysicalFile(filePath, contentType);
+    }
+
+    // ===== Вспомогательные методы =====
+
+    private async Task<List<string>?> SaveFiles(List<IFormFile>? files)
+    {
+        var urls = new List<string>();
+        if (files == null || !files.Any()) return urls;
+
+        var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "Storage", "Announcements");
+        if (!Directory.Exists(uploadPath)) Directory.CreateDirectory(uploadPath);
+
+        foreach (var file in files)
+        {
+            if (!FileValidator.IsValidImage(file)) return null;
+            if (file.Length > 5 * 1024 * 1024) return null;
+
+            var fileName = $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
+            var filePath = Path.Combine(uploadPath, fileName);
+
+            using var stream = new FileStream(filePath, FileMode.Create);
+            await file.CopyToAsync(stream);
+            urls.Add(fileName);
+        }
+
+        return urls;
+    }
+
+    private void DeleteFiles(List<string>? fileNames)
+    {
+        if (fileNames == null || !fileNames.Any()) return;
+
+        var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "Storage", "Announcements");
+        foreach (var fileName in fileNames)
+        {
+            if (string.IsNullOrWhiteSpace(fileName)) continue;
+            if (fileName.Contains("..") || fileName.Contains("/") || fileName.Contains("\\")) continue;
+
+            var filePath = Path.Combine(uploadPath, fileName);
+            try
+            {
+                if (System.IO.File.Exists(filePath)) System.IO.File.Delete(filePath);
+            }
+            catch
+            {
+                // Игнорируем ошибки удаления файла
+            }
+        }
     }
 }
