@@ -14,6 +14,7 @@ import PlaceholderPage from './pages/PlaceholderPage';
 import SupportDashboard from './pages/SupportDashboard';
 import AnnouncementsPage from './pages/AnnouncementsPage';
 import './App.css';
+import UserSupportPage from './pages/UserSupportPage';
 
 function RequireAuth() {
   const { isAuthenticated, loading } = useAuth();
@@ -38,6 +39,7 @@ function DashboardLayout() {
     { path: '/announcements', label: 'Доска объявлений', icon: 'chat' },
     { path: '/profile', label: 'Профиль', icon: 'user' },
     { path: '/messages', label: 'Сообщения', icon: 'chat' },
+    { path: '/my-support', label: 'Поддержка', icon: 'chat' },
   ];
 
   const walkerNav = [
@@ -48,6 +50,7 @@ function DashboardLayout() {
     { path: '/messages', label: 'Сообщения', icon: 'chat' },
     { path: '/availability', label: 'Доступность', icon: 'clock' },
     { path: '/services', label: 'Услуги', icon: 'sliders' },
+    { path: '/my-support', label: 'Поддержка', icon: 'chat' },
   ];
 
   const supportNav = [
@@ -144,6 +147,7 @@ export default function App() {
           <Route path="/services" element={<PlaceholderPage />} />
           <Route path="/support" element={<SupportDashboard />} />
           <Route path="/announcements" element={<AnnouncementsPage />} />
+          <Route path="/my-support" element={<UserSupportPage />} />
         </Route>
       </Route>
 

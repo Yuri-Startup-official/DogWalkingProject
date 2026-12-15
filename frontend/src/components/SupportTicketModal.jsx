@@ -3,7 +3,7 @@ import apiClient from '../api/client';
 import { useToast } from '../App';
 import { Icon } from './Icon';
 
-export function SupportTicketModal({ order, onClose }) {
+export function SupportTicketModal({ order, onClose, onCreated }) {
   // Предзаполняем тему
   const defaultSubject = order 
     ? `Проблема с заказом #${order.id} (${order.serviceType === 'Boarding' ? 'Передержка' : 'Выгул'})`
@@ -25,7 +25,8 @@ export function SupportTicketModal({ order, onClose }) {
         message: message 
       });
       
-      showToast('Обращение отправлено! Служба поддержки свяжется с вами.');
+            showToast('Обращение отправлено! Служба поддержки свяжется с вами.');
+      onCreated?.();
       onClose();
     } catch (err) {
       console.error(err.response?.data);
