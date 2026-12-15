@@ -15,6 +15,7 @@ import SupportDashboard from './pages/SupportDashboard';
 import AnnouncementsPage from './pages/AnnouncementsPage';
 import './App.css';
 import UserSupportPage from './pages/UserSupportPage';
+import StaffDashboard from './pages/StaffDashboard';
 
 function RequireAuth() {
   const { isAuthenticated, loading } = useAuth();
@@ -145,7 +146,7 @@ export default function App() {
           <Route path="/messages" element={<PlaceholderPage />} />
           <Route path="/availability" element={<PlaceholderPage />} />
           <Route path="/services" element={<PlaceholderPage />} />
-          <Route path="/support" element={<SupportDashboard />} />
+          <Route path="/support" element={<StaffDashboard />} />
           <Route path="/announcements" element={<AnnouncementsPage />} />
           <Route path="/my-support" element={<UserSupportPage />} />
         </Route>

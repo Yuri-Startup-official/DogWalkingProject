@@ -16,6 +16,7 @@ export default function StaffDashboard() {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
+  const [filter, setFilter] = useState('All'); // 'All', 'New', 'InProgress', 'Closed'
 
   // Объявления
   const [announcements, setAnnouncements] = useState([]);
@@ -115,6 +116,11 @@ export default function StaffDashboard() {
     } catch { showToast('Ошибка', 'error'); }
   };
 
+  const filteredTickets = tickets.filter(t => {
+    if (filter === 'All') return true;
+    return t.status === filter;
+  });
+  
   if (!isStaff) return <Navigate to="/" replace />;
 
   return (
@@ -139,14 +145,40 @@ export default function StaffDashboard() {
       {/* ТИКЕТЫ */}
       {tab === 'tickets' && (
         <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '20px' }}>
+          <div>
+          <div style={{ display: 'flex', gap: '6px', marginBottom: '10px', flexWrap: 'wrap' }}>
+            {[
+              { key: 'All', label: 'Все' },
+              { key: 'New', label: 'Новые' },
+              { key: 'InProgress', label: 'В работе' },
+              { key: 'Closed', label: 'Закрытые' }
+            ].map(btn => (
+                <button
+                    key={btn.key}
+                    onClick={() => setFilter(btn.key)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '12px',
+                      border: '1px solid #ddd',
+                      background: filter === btn.key ? '#5d9468' : '#fff',
+                      color: filter === btn.key ? '#fff' : '#333',
+                      cursor: 'pointer',
+                      fontSize: '12px'
+                    }}
+                >
+                  {btn.label}
+                </button>
+            ))}
+          </div>
           <div className="table-card" style={{ padding: '10px' }}>
-            {tickets.map(t => (
+            {filteredTickets.map(t => (
               <div key={t.id} onClick={() => openTicket(t)}
                 style={{ padding: '10px', cursor: 'pointer', borderBottom: '1px solid #eee', background: selectedTicket?.id === t.id ? '#f0f7f2' : 'transparent' }}>
                 <strong style={{ display: 'block', fontSize: '13px' }}>{t.subject}</strong>
                 <span style={{ fontSize: '11px', color: '#888' }}>{t.userName} · {t.status}</span>
               </div>
             ))}
+          </div>
           </div>
           <div className="table-card" style={{ padding: '20px' }}>
             {selectedTicket ? (
