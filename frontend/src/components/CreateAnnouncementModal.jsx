@@ -2,12 +2,14 @@ import { useState, useEffect } from 'react';
 import apiClient from '../api/client';
 import { useToast } from '../App';
 import { Icon } from './Icon';
+import { ANNOUNCEMENT_CATEGORIES } from '../constants/announcementCategories';
 
 export function CreateAnnouncementModal({ onClose, onSuccess, initialData = null }) {
   const isEditing = !!initialData;
 
   const [title, setTitle] = useState(initialData?.title || '');
   const [content, setContent] = useState(initialData?.content || '');
+  const [category, setCategory] = useState(initialData?.category || 'other');
   const [files, setFiles] = useState([]);
   const [previews, setPreviews] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -20,7 +22,6 @@ export function CreateAnnouncementModal({ onClose, onSuccess, initialData = null
   const handleFileChange = (e) => {
     const newFiles = Array.from(e.target.files);
     if (newFiles.length === 0) return;
-
     setFiles(prev => [...prev, ...newFiles]);
     setPreviews(prev => [...prev, ...newFiles.map(file => URL.createObjectURL(file))]);
     e.target.value = null;
@@ -37,11 +38,11 @@ export function CreateAnnouncementModal({ onClose, onSuccess, initialData = null
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
-
     try {
       const formData = new FormData();
       formData.append('title', title);
       formData.append('content', content);
+      formData.append('category', category);
       files.forEach(file => formData.append('files', file));
 
       if (isEditing) {
@@ -55,19 +56,14 @@ export function CreateAnnouncementModal({ onClose, onSuccess, initialData = null
         });
         showToast('Объявление отправлено на модерацию!');
       }
-
       onSuccess();
       onClose();
     } catch (err) {
       console.error('Ошибка API:', err.response?.data);
       let errorMsg = 'Ошибка при сохранении объявления';
-      if (err.response?.data?.errors) {
-        errorMsg = Object.values(err.response.data.errors).flat().join(' ');
-      } else if (typeof err.response?.data === 'string') {
-        errorMsg = err.response.data;
-      } else if (err.response?.data?.title) {
-        errorMsg = err.response.data.title;
-      }
+      if (err.response?.data?.errors) errorMsg = Object.values(err.response.data.errors).flat().join(' ');
+      else if (typeof err.response?.data === 'string') errorMsg = err.response.data;
+      else if (err.response?.data?.title) errorMsg = err.response.data.title;
       showToast(errorMsg, 'error');
     } finally {
       setIsLoading(false);
@@ -83,6 +79,19 @@ export function CreateAnnouncementModal({ onClose, onSuccess, initialData = null
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px', marginTop: '15px' }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '13px', fontWeight: 'bold' }}>
+            Категория
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              style={{ padding: '12px', borderRadius: '8px', border: '1px solid #ddd', fontWeight: 'normal' }}
+            >
+              {ANNOUNCEMENT_CATEGORIES.map(c => (
+                <option key={c.code} value={c.code}>{c.label}</option>
+              ))}
+            </select>
+          </label>
+
           <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '13px', fontWeight: 'bold' }}>
             Заголовок
             <input
@@ -113,12 +122,8 @@ export function CreateAnnouncementModal({ onClose, onSuccess, initialData = null
               <p style={{ fontSize: '12px', color: '#888', margin: '0 0 6px' }}>Текущие фото:</p>
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 {initialData.imageUrls.map((fileName, idx) => (
-                  <img
-                    key={idx}
-                    src={`http://localhost:5199/api/Announcements/image/${fileName}`}
-                    alt="Текущее"
-                    style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: '6px' }}
-                  />
+                  <img key={idx} src={`http://localhost:5199/api/Announcements/image/${fileName}`} alt="Текущее"
+                    style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: '6px' }} />
                 ))}
               </div>
               <p style={{ fontSize: '11px', color: '#888', margin: '6px 0 0' }}>
@@ -132,11 +137,8 @@ export function CreateAnnouncementModal({ onClose, onSuccess, initialData = null
               {previews.map((url, index) => (
                 <div key={index} style={{ position: 'relative', width: '80px', height: '80px' }}>
                   <img src={url} alt="Превью" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '6px' }} />
-                  <button
-                    type="button"
-                    onClick={() => removeImage(index)}
-                    style={{ position: 'absolute', top: '-5px', right: '-5px', background: 'red', color: 'white', border: 'none', borderRadius: '50%', width: '20px', height: '20px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px' }}
-                  >
+                  <button type="button" onClick={() => removeImage(index)}
+                    style={{ position: 'absolute', top: '-5px', right: '-5px', background: 'red', color: 'white', border: 'none', borderRadius: '50%', width: '20px', height: '20px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px' }}>
                     ✕
                   </button>
                 </div>

@@ -1,7 +1,17 @@
 import { Icon } from './Icon';
+import { getCategory } from '../constants/announcementCategories';
 
-export function AnnouncementDetailsModal({ announcement, onClose, isModerator, onModerate, canManage, onEdit, onDelete }) {
+export function AnnouncementDetailsModal({
+  announcement,
+  onClose,
+  isModerator,
+  onModerate,
+  canManage,
+  onEdit,
+  onDelete
+}) {
   if (!announcement) return null;
+  const cat = getCategory(announcement.category);
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} style={{ zIndex: 1000 }}>
@@ -14,18 +24,39 @@ export function AnnouncementDetailsModal({ announcement, onClose, isModerator, o
           <button className="icon-button" onClick={onClose}><Icon name="close" /></button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px' }}>
+        {/* Шапка: автор, дата и категория */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px', flexWrap: 'wrap' }}>
           <div className="mini-avatar" style={{ width: '40px', height: '40px' }}>
             {announcement.authorPhoto
               ? <img src={announcement.authorPhoto} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
               : '👤'}
           </div>
+
           <div>
             <strong style={{ display: 'block' }}>{announcement.authorName}</strong>
-            <span style={{ fontSize: '12px', color: '#888' }}>{new Date(announcement.createdAt).toLocaleString('ru-RU')}</span>
+            <span style={{ fontSize: '12px', color: '#888' }}>
+              {new Date(announcement.createdAt).toLocaleString('ru-RU')}
+            </span>
           </div>
+
+          <span style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            fontSize: '12px',
+            padding: '4px 10px',
+            borderRadius: '8px',
+            background: cat.color,
+            color: cat.textColor,
+            fontWeight: 'bold',
+            marginLeft: 'auto'
+          }}>
+            <Icon name={cat.icon} size={13} />
+            {cat.label}
+          </span>
         </div>
 
+        {/* Фото */}
         {announcement.imageUrls && announcement.imageUrls.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '15px' }}>
             {announcement.imageUrls.map((fileName, idx) => (
@@ -33,13 +64,22 @@ export function AnnouncementDetailsModal({ announcement, onClose, isModerator, o
                 key={idx}
                 src={`http://localhost:5199/api/Announcements/image/${fileName}`}
                 alt="Медиа"
-                style={{ width: '100%', height: 'auto', maxHeight: '500px', objectFit: 'contain', borderRadius: '12px', background: '#f5f5f5' }}
+                style={{
+                  width: '100%',
+                  height: 'auto',
+                  maxHeight: '500px',
+                  objectFit: 'contain',
+                  borderRadius: '12px',
+                  background: '#f5f5f5'
+                }}
               />
             ))}
           </div>
         )}
 
-        <p style={{ fontSize: '15px', lineHeight: '1.6', color: '#333', whiteSpace: 'pre-wrap' }}>{announcement.content}</p>
+        <p style={{ fontSize: '15px', lineHeight: '1.6', color: '#333', whiteSpace: 'pre-wrap' }}>
+          {announcement.content}
+        </p>
 
         {(canManage || (isModerator && announcement.status === 'Pending')) && (
           <div className="modal-actions" style={{ marginTop: '20px', borderTop: '1px solid #eee', paddingTop: '15px', flexWrap: 'wrap' }}>
