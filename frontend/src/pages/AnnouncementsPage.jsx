@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import apiClient from '../api/client';
 import { useAuth } from '../api/context/AuthContext';
 import { useToast } from '../App';
 import { Icon } from '../components/Icon';
 import { CreateAnnouncementModal } from '../components/CreateAnnouncementModal';
 import { AnnouncementDetailsModal } from '../components/AnnouncementDetailsModal';
+import { ANNOUNCEMENT_CATEGORIES, getCategory } from '../constants/announcementCategories';
 
 export default function AnnouncementsPage() {
   const { user } = useAuth();
@@ -13,6 +14,8 @@ export default function AnnouncementsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAnnouncement, setEditingAnnouncement] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const showToast = useToast();
 
   const isModerator = user?.role?.toLowerCase() === 'support' || user?.role?.toLowerCase() === 'admin';
@@ -30,6 +33,21 @@ export default function AnnouncementsPage() {
   };
 
   useEffect(() => { fetchAnnouncements(); }, []);
+
+  const visibleAnnouncements = useMemo(() => {
+    let list = announcements;
+
+    if (activeCategory !== 'all') {
+      list = list.filter(a => a.category === activeCategory);
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return list;
+
+    return list.filter(a =>
+      a.title.toLowerCase().includes(q) ||
+      a.content.toLowerCase().includes(q));
+  }, [announcements, activeCategory, searchQuery]);
 
   const handleModerate = async (id, action) => {
     try {
@@ -78,57 +96,114 @@ export default function AnnouncementsPage() {
         </button>
       </div>
 
+      {/* Категории-чипы */}
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '15px' }}>
+        <button
+          className={`button ${activeCategory === 'all' ? 'button-primary' : 'button-quiet'}`}
+          onClick={() => setActiveCategory('all')}
+          style={{ fontSize: '13px' }}
+        >
+          Все
+        </button>
+        {ANNOUNCEMENT_CATEGORIES.map(cat => (
+          <button
+            key={cat.code}
+            onClick={() => setActiveCategory(cat.code)}
+            className={`button ${activeCategory === cat.code ? 'button-primary' : 'button-quiet'}`}
+            style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}
+          >
+            <Icon name={cat.icon} size={15} />
+            {cat.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Поиск */}
+      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap' }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Что Вас интересует?"
+            style={{
+              width: '100%',
+              padding: '10px 12px 10px 36px',
+              borderRadius: '8px',
+              border: '1px solid #ddd'
+            }}
+          />
+          <span style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#888' }}>
+            <Icon name="search" size={16} />
+          </span>
+        </div>
+        {searchQuery && (
+          <button className="button button-quiet" onClick={() => setSearchQuery('')}>Очистить</button>
+        )}
+      </div>
+
       {isLoading ? (
         <div style={{ padding: '40px', textAlign: 'center' }}>Загрузка...</div>
-      ) : announcements.length === 0 ? (
+      ) : visibleAnnouncements.length === 0 ? (
         <div className="placeholder-card">
           <div className="placeholder-icon"><Icon name="chat" size={24} /></div>
-          <h2>Пока нет объявлений</h2>
-          <p>Станьте первым!</p>
+          <h2>Ничего не найдено</h2>
+          <p>Попробуйте изменить фильтр или поисковый запрос.</p>
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
-          {announcements.map((post) => (
-            <article
-              key={post.id}
-              onClick={() => setSelected(post)}
-              style={{ border: '1px solid #eee', borderRadius: '16px', overflow: 'hidden', background: '#fff', cursor: 'pointer', transition: 'transform 0.2s', display: 'flex', flexDirection: 'column' }}
-              onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-4px)'}
-              onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-            >
-              {post.imageUrls && post.imageUrls.length > 0 && (
-                <div style={{ width: '100%', height: '180px', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <img
-                    src={`http://localhost:5199/api/Announcements/image/${post.imageUrls[0]}`}
-                    alt={post.title}
-                    style={{ width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'center' }}
-                  />
-                </div>
-              )}
-              <div style={{ padding: '16px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '11px', color: '#888' }}>{new Date(post.createdAt).toLocaleDateString('ru-RU')}</span>
-                  {isModerator && post.status !== 'Approved' && (
-                    <span style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '6px', background: post.status === 'Pending' ? '#fff3e0' : '#ffebee', color: post.status === 'Pending' ? '#ef6c00' : '#c62828' }}>
-                      {post.status === 'Pending' ? 'На модерации' : 'Отклонено'}
-                    </span>
-                  )}
-                </div>
-                <h3 style={{ margin: '0 0 8px', fontSize: '18px', lineHeight: '1.3' }}>{post.title}</h3>
-                <p style={{ margin: 0, fontSize: '13px', color: '#555', lineHeight: '1.5', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', flex: 1 }}>
-                  {post.content}
-                </p>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '12px' }}>
-                  <div className="mini-avatar" style={{ width: '28px', height: '28px', fontSize: '12px' }}>
-                    {post.authorPhoto
-                      ? <img src={post.authorPhoto} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
-                      : '👤'}
+          {visibleAnnouncements.map((post) => {
+            const cat = getCategory(post.category);
+            return (
+              <article
+                key={post.id}
+                onClick={() => setSelected(post)}
+                style={{ border: '1px solid #eee', borderRadius: '16px', overflow: 'hidden', background: '#fff', cursor: 'pointer', transition: 'transform 0.2s', display: 'flex', flexDirection: 'column' }}
+                onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-4px)'}
+                onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+              >
+                {post.imageUrls && post.imageUrls.length > 0 && (
+                  <div style={{ width: '100%', height: '180px', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <img
+                      src={`http://localhost:5199/api/Announcements/image/${post.imageUrls[0]}`}
+                      alt={post.title}
+                      style={{ width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'center' }}
+                    />
                   </div>
-                  <span style={{ fontSize: '12px', color: '#666' }}>{post.authorName}</span>
+                )}
+                <div style={{ padding: '16px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px' }}>
+                    <span style={{
+                      display: 'inline-flex', alignItems: 'center', gap: '4px',
+                      fontSize: '11px', padding: '3px 8px', borderRadius: '8px',
+                      background: cat.color, color: cat.textColor, fontWeight: 'bold'
+                    }}>
+                      <Icon name={cat.icon} size={12} /> {cat.label}
+                    </span>
+                    {isModerator && post.status !== 'Approved' && (
+                      <span style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '6px', background: post.status === 'Pending' ? '#fff3e0' : '#ffebee', color: post.status === 'Pending' ? '#ef6c00' : '#c62828' }}>
+                        {post.status === 'Pending' ? 'На модерации' : 'Отклонено'}
+                      </span>
+                    )}
+                  </div>
+                  <h3 style={{ margin: '0 0 8px', fontSize: '18px', lineHeight: '1.3' }}>{post.title}</h3>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#555', lineHeight: '1.5', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', flex: 1 }}>
+                    {post.content}
+                  </p>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div className="mini-avatar" style={{ width: '28px', height: '28px', fontSize: '12px' }}>
+                        {post.authorPhoto
+                          ? <img src={post.authorPhoto} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                          : '👤'}
+                      </div>
+                      <span style={{ fontSize: '12px', color: '#666' }}>{post.authorName}</span>
+                    </div>
+                    <span style={{ fontSize: '11px', color: '#888' }}>{new Date(post.createdAt).toLocaleDateString('ru-RU')}</span>
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
 

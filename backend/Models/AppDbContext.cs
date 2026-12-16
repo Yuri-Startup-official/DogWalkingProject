@@ -17,7 +17,7 @@ public class AppDbContext : DbContext
     public DbSet<SupportMessage> SupportMessages { get; set; }
     public DbSet<Announcement> Announcements { get; set; }
     public DbSet<Warning> Warnings { get; set; }
-    
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -30,7 +30,8 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Order>().Property(o => o.Street).HasMaxLength(300);
         modelBuilder.Entity<Order>().Property(o => o.HouseNumber).HasMaxLength(10);
         modelBuilder.Entity<Order>().Property(o => o.Description).HasMaxLength(2000);
-
+        modelBuilder.Entity<Announcement>().Property(a => a.Category).HasMaxLength(30);
+        
         // Настройка связей для Warning
         modelBuilder.Entity<Warning>()
             .HasOne(w => w.User)

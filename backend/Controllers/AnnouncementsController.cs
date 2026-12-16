@@ -19,6 +19,11 @@ public class AnnouncementsController : ControllerBase
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool IsModerator => User.IsInRole("Support") || User.IsInRole("Admin");
 
+    private static readonly string[] AllowedCategories =
+    {
+        "lost_found", "adoption", "flea_market", "charity", "other"
+    };
+
     public class ModerateDto { [Required] public string Action { get; set; } = string.Empty; }
 
     [HttpPost]
@@ -26,11 +31,13 @@ public class AnnouncementsController : ControllerBase
     {
         var title = Request.Form["title"].ToString().Trim();
         var content = Request.Form["content"].ToString().Trim();
+        var category = Request.Form["category"].ToString().Trim();
 
         if (string.IsNullOrWhiteSpace(title)) return BadRequest("Заголовок не может быть пустым.");
         if (title.Length > 150) return BadRequest("Заголовок не должен превышать 150 символов.");
         if (string.IsNullOrWhiteSpace(content)) return BadRequest("Текст объявления не может быть пустым.");
         if (content.Length > 2000) return BadRequest("Текст объявления не должен превышать 2000 символов.");
+        if (!AllowedCategories.Contains(category)) category = "other";
 
         var imageUrls = await SaveFiles(files);
         if (imageUrls == null) return BadRequest("Один из файлов не является допустимым изображением или слишком большой.");
@@ -40,6 +47,7 @@ public class AnnouncementsController : ControllerBase
             AuthorId = CurrentUserId,
             Title = title,
             Content = content,
+            Category = category,
             ImageUrls = imageUrls,
             Status = "Pending"
         };
@@ -60,16 +68,18 @@ public class AnnouncementsController : ControllerBase
 
         var title = Request.Form["title"].ToString().Trim();
         var content = Request.Form["content"].ToString().Trim();
+        var category = Request.Form["category"].ToString().Trim();
 
         if (string.IsNullOrWhiteSpace(title)) return BadRequest("Заголовок не может быть пустым.");
         if (title.Length > 150) return BadRequest("Заголовок не должен превышать 150 символов.");
         if (string.IsNullOrWhiteSpace(content)) return BadRequest("Текст объявления не может быть пустым.");
         if (content.Length > 2000) return BadRequest("Текст объявления не должен превышать 2000 символов.");
+        if (!AllowedCategories.Contains(category)) category = "other";
 
         announcement.Title = title;
         announcement.Content = content;
+        announcement.Category = category;
 
-        // Если загружены новые файлы — заменяем старые
         if (files != null && files.Any())
         {
             var newUrls = await SaveFiles(files);
@@ -79,7 +89,6 @@ public class AnnouncementsController : ControllerBase
             announcement.ImageUrls = newUrls;
         }
 
-        // Если редактирует не модератор — снова отправляем на модерацию
         if (!IsModerator) announcement.Status = "Pending";
 
         await _context.SaveChangesAsync();
@@ -102,7 +111,9 @@ public class AnnouncementsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAnnouncements()
+    public async Task<IActionResult> GetAnnouncements(
+        [FromQuery] string? category,
+        [FromQuery] string? search)
     {
         var query = _context.Announcements.AsQueryable();
 
@@ -111,15 +122,29 @@ public class AnnouncementsController : ControllerBase
             query = query.Where(a => a.Status == "Approved" || a.AuthorId == CurrentUserId);
         }
 
+        if (!string.IsNullOrWhiteSpace(category) && AllowedCategories.Contains(category))
+        {
+            query = query.Where(a => a.Category == category);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.ToLower();
+            query = query.Where(a =>
+                a.Title.ToLower().Contains(s) ||
+                a.Content.ToLower().Contains(s));
+        }
+
         var posts = await query
             .OrderByDescending(a => a.CreatedAt)
             .Include(a => a.Author)
             .Select(a => new
             {
                 a.Id,
-                a.AuthorId, // <-- добавлено
+                a.AuthorId,
                 a.Title,
                 a.Content,
+                a.Category,
                 a.ImageUrls,
                 a.Status,
                 a.CreatedAt,
@@ -166,8 +191,6 @@ public class AnnouncementsController : ControllerBase
         return PhysicalFile(filePath, contentType);
     }
 
-    // ===== Вспомогательные методы =====
-
     private async Task<List<string>?> SaveFiles(List<IFormFile>? files)
     {
         var urls = new List<string>();
@@ -203,14 +226,8 @@ public class AnnouncementsController : ControllerBase
             if (fileName.Contains("..") || fileName.Contains("/") || fileName.Contains("\\")) continue;
 
             var filePath = Path.Combine(uploadPath, fileName);
-            try
-            {
-                if (System.IO.File.Exists(filePath)) System.IO.File.Delete(filePath);
-            }
-            catch
-            {
-                // Игнорируем ошибки удаления файла
-            }
+            try { if (System.IO.File.Exists(filePath)) System.IO.File.Delete(filePath); }
+            catch { }
         }
     }
 }

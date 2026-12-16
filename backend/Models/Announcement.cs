@@ -14,10 +14,14 @@ public class Announcement
     [MaxLength(2000)]
     public string Content { get; set; } = string.Empty;
 
-    public List<string>? ImageUrls { get; set; } 
+    // Категория: lost_found, adoption, flea_market, charity, other
+    [MaxLength(30)]
+    public string Category { get; set; } = "other";
+
+    public List<string>? ImageUrls { get; set; } = new();
 
     [MaxLength(20)]
-    public string Status { get; set; } = "Approved"; // Пока без модерации
+    public string Status { get; set; } = "Pending";
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

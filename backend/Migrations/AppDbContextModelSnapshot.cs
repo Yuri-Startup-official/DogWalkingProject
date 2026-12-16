@@ -34,6 +34,11 @@ namespace DogWalkingApp.Api.Migrations
                     b.Property<int>("AuthorId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasMaxLength(2000)

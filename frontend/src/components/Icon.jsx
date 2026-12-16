@@ -17,6 +17,11 @@ export function Icon({ name, size = 19 }) {
     check: <><path d="m5 12 4 4L19 6"/></>,
     heart: <><path d="M20.8 8.8c0 5.2-8.8 10.2-8.8 10.2S3.2 14 3.2 8.8A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z"/></>,
     shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></>,
+    megaphone: <><path d="m3 11 18-6v14L3 13v-2Z"/><path d="M11 13v5a2 2 0 0 1-4 0v-4"/></>,
+    home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></>,
+    tag: <><path d="M20 12 12 20a2 2 0 0 1-3 0L3 14a2 2 0 0 1 0-3l8-8h9v9Z"/><circle cx="16" cy="8" r="1.5"/></>,
+    gift: <><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18"/><path d="M12 8a3 3 0 1 0-3-3c0 3 3 3 3 3Zm0 0a3 3 0 1 1 3-3c0 3-3 3-3 3Z"/></>,
+    dots: <><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></>,
     logout: <><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></>,
   };
   return <svg {...common}>{paths[name] || paths.paw}</svg>;
