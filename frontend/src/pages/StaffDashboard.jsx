@@ -74,7 +74,7 @@ export default function StaffDashboard() {
   const updateTicketStatus = async (status) => {
     if (!selectedTicket) return;
     try {
-      await apiClient.patch(`/Support/tickets/${selectedTicket.id}/status`, { status });
+      await apiClient.put(`/Support/tickets/${selectedTicket.id}/status`, { status });
       showToast('Статус обновлен');
       fetchTickets();
     } catch { showToast('Ошибка смены статуса', 'error'); }

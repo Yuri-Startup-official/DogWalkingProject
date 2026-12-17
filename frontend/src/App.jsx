@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import { Toast } from './components/Toast';
 import { Routes, Route, Navigate, NavLink, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from './api/context/AuthContext';
@@ -16,6 +16,7 @@ import AnnouncementsPage from './pages/AnnouncementsPage';
 import './App.css';
 import UserSupportPage from './pages/UserSupportPage';
 import StaffDashboard from './pages/StaffDashboard';
+import apiClient from './api/client';
 
 function RequireAuth() {
   const { isAuthenticated, loading } = useAuth();
@@ -31,6 +32,27 @@ function DashboardLayout() {
   const role = user?.role?.toLowerCase();
   const isOwner = role === 'owner';
   const isSupport = role === 'support' || role === 'admin';
+  const [pendingAnnouncementsCount, setPendingAnnouncementsCount] = useState(0);
+  const [newTicketsCount, setNewTicketsCount] = useState(0);
+
+  useEffect(() => {
+    if (!isSupport) return;
+    const fetchCounts = async () => {
+      try {
+        const [annRes, tickRes] = await Promise.all([
+          apiClient.get('/Announcements/pending-count'),
+          apiClient.get('/Support/tickets/count')
+        ]);
+        setPendingAnnouncementsCount(annRes.data.count || 0);
+        setNewTicketsCount(tickRes.data.count || 0);
+      } catch {}
+    };
+    fetchCounts();
+    const id = setInterval(fetchCounts, 30000);
+    return () => clearInterval(id);
+  }, [isSupport]);
+
+  const totalSupportBadge = pendingAnnouncementsCount + newTicketsCount;
 
   const ownerNav = [
     { path: '/owner', label: 'Карта', icon: 'map' },
@@ -73,13 +95,17 @@ function DashboardLayout() {
           <span>dogwalking<small>ЗАБОТА РЯДОМ</small></span>
         </a>
         <div className="sidebar-label">МЕНЮ</div>
-        <nav className="side-nav">
-          {nav.map((item) => (
-            <NavLink key={item.path} to={item.path} className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
-              <Icon name={item.icon} />
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
+                <nav className="side-nav">
+          {nav.map((item) => {
+            const isSupportItem = isSupport && item.path === '/support';
+            return (
+              <NavLink key={item.path} to={item.path} className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
+                <Icon name={item.icon} />
+                <span>{item.label}</span>
+                {isSupportItem && totalSupportBadge > 0 && <i className="nav-badge">{totalSupportBadge}</i>}
+              </NavLink>
+            );
+          })}
         </nav>
         <div className="sidebar-bottom">
           <button className="nav-item logout-item" onClick={() => { logout(); navigate('/login'); }}>
@@ -146,7 +172,7 @@ export default function App() {
           <Route path="/messages" element={<PlaceholderPage />} />
           <Route path="/availability" element={<PlaceholderPage />} />
           <Route path="/services" element={<PlaceholderPage />} />
-          <Route path="/support" element={<StaffDashboard />} />
+          <Route path="/support" element={<SupportDashboard />} />
           <Route path="/announcements" element={<AnnouncementsPage />} />
           <Route path="/my-support" element={<UserSupportPage />} />
         </Route>

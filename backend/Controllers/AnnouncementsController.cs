@@ -113,14 +113,35 @@ public class AnnouncementsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAnnouncements(
         [FromQuery] string? category,
-        [FromQuery] string? search)
+        [FromQuery] string? search,
+        [FromQuery] string sort = "newest",
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 12)
     {
-        var query = _context.Announcements.AsQueryable();
+        if (page < 1) page = 1;
+        if (pageSize < 1 || pageSize > 50) pageSize = 12;
+
+        var baseQuery = _context.Announcements.AsQueryable();
 
         if (!IsModerator)
         {
-            query = query.Where(a => a.Status == "Approved" || a.AuthorId == CurrentUserId);
+            baseQuery = baseQuery.Where(a => a.Status == "Approved" || a.AuthorId == CurrentUserId);
         }
+
+        var categoryCounts = new Dictionary<string, int>();
+        categoryCounts["all"] = await baseQuery.CountAsync();
+        foreach (var c in AllowedCategories)
+        {
+            categoryCounts[c] = await baseQuery.CountAsync(a => a.Category == c);
+        }
+
+        var pendingCount = 0;
+        if (IsModerator)
+        {
+            pendingCount = await _context.Announcements.CountAsync(a => a.Status == "Pending");
+        }
+
+        var query = baseQuery;
 
         if (!string.IsNullOrWhiteSpace(category) && AllowedCategories.Contains(category))
         {
@@ -135,8 +156,15 @@ public class AnnouncementsController : ControllerBase
                 a.Content.ToLower().Contains(s));
         }
 
-        var posts = await query
-            .OrderByDescending(a => a.CreatedAt)
+        var total = await query.CountAsync();
+
+        query = sort == "oldest"
+            ? query.OrderBy(a => a.CreatedAt)
+            : query.OrderByDescending(a => a.CreatedAt);
+
+        var items = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Include(a => a.Author)
             .Select(a => new
             {
@@ -153,7 +181,23 @@ public class AnnouncementsController : ControllerBase
             })
             .ToListAsync();
 
-        return Ok(posts);
+        return Ok(new
+        {
+            items,
+            total,
+            page,
+            pageSize,
+            categoryCounts,
+            pendingCount
+        });
+    }
+
+    [Authorize(Roles = "Support,Admin")]
+    [HttpGet("pending-count")]
+    public async Task<IActionResult> GetPendingCount()
+    {
+        var count = await _context.Announcements.CountAsync(a => a.Status == "Pending");
+        return Ok(new { count });
     }
 
     [Authorize(Roles = "Support,Admin")]
