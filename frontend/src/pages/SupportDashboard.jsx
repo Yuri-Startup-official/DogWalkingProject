@@ -4,6 +4,7 @@ import apiClient from '../api/client';
 import { useAuth } from '../api/context/AuthContext';
 import { useToast } from '../App';
 import { Icon } from '../components/Icon';
+import { getCategory } from '../constants/announcementCategories';
 
 export default function SupportDashboard() {
   const { user } = useAuth();
@@ -16,9 +17,11 @@ export default function SupportDashboard() {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
+  const [filter, setFilter] = useState('All'); // 'All', 'New', 'InProgress', 'Closed'
 
   // Объявления
   const [announcements, setAnnouncements] = useState([]);
+  const [pendingCount, setPendingCount] = useState(0);
 
   // Пользователи
   const [users, setUsers] = useState([]);
@@ -36,10 +39,22 @@ export default function SupportDashboard() {
     }
   };
 
+  const fetchPendingCount = async () => {
+    try {
+      const { data } = await apiClient.get('/Announcements/pending-count');
+      setPendingCount(data.count || 0);
+    } catch {}
+  };
+
   const fetchAnnouncements = async () => {
     try {
-      const { data } = await apiClient.get('/Announcements');
-      setAnnouncements(data);
+      const { data } = await apiClient.get('/Announcements', {
+        params: { pageSize: 50 }
+      });
+      setAnnouncements(data.items || []);
+      if (typeof data.pendingCount === 'number') {
+        setPendingCount(data.pendingCount);
+      }
     } catch {
       showToast('Ошибка загрузки объявлений', 'error');
     }
@@ -59,6 +74,13 @@ export default function SupportDashboard() {
     if (tab === 'announcements') fetchAnnouncements();
     if (tab === 'users') fetchUsers();
   }, [tab]);
+
+  useEffect(() => {
+    if (!isStaff) return;
+    fetchPendingCount();
+    const id = setInterval(fetchPendingCount, 30000);
+    return () => clearInterval(id);
+  }, [isStaff]);
 
   const openTicket = async (ticket) => {
     setSelectedTicket(ticket);
@@ -83,6 +105,7 @@ export default function SupportDashboard() {
     }
   };
 
+  // ✅ ИСПРАВЛЕНО: используем PATCH, как в бэкенде
   const updateTicketStatus = async (status) => {
     if (!selectedTicket) return;
     try {
@@ -99,6 +122,7 @@ export default function SupportDashboard() {
       await apiClient.put(`/Announcements/${id}/moderate`, { action });
       showToast(action === 'approve' ? 'Объявление одобрено' : 'Объявление отклонено');
       fetchAnnouncements();
+      fetchPendingCount();
     } catch {
       showToast('Ошибка модерации', 'error');
     }
@@ -138,6 +162,11 @@ export default function SupportDashboard() {
     }
   };
 
+  const filteredTickets = tickets.filter(t => {
+    if (filter === 'All') return true;
+    return t.status === filter;
+  });
+
   if (!isStaff) return <Navigate to="/" replace />;
 
   return (
@@ -152,13 +181,25 @@ export default function SupportDashboard() {
 
       {/* Вкладки */}
       <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
-        <button className={`button ${tab === 'tickets' ? 'button-primary' : 'button-quiet'}`} onClick={() => setTab('tickets')}>
+        <button
+          className={`button ${tab === 'tickets' ? 'button-primary' : 'button-quiet'}`}
+          onClick={() => setTab('tickets')}
+        >
           <Icon name="chat" size={16} /> Обращения
         </button>
-        <button className={`button ${tab === 'announcements' ? 'button-primary' : 'button-quiet'}`} onClick={() => setTab('announcements')}>
+        <button
+          className={`button ${tab === 'announcements' ? 'button-primary' : 'button-quiet'}`}
+          onClick={() => setTab('announcements')}
+        >
           <Icon name="calendar" size={16} /> Объявления
+          {pendingCount > 0 && (
+            <span className="nav-badge" style={{ marginLeft: '6px' }}>{pendingCount}</span>
+          )}
         </button>
-        <button className={`button ${tab === 'users' ? 'button-primary' : 'button-quiet'}`} onClick={() => setTab('users')}>
+        <button
+          className={`button ${tab === 'users' ? 'button-primary' : 'button-quiet'}`}
+          onClick={() => setTab('users')}
+        >
           <Icon name="user" size={16} /> Пользователи
         </button>
       </div>
@@ -166,24 +207,52 @@ export default function SupportDashboard() {
       {/* ТИКЕТЫ */}
       {tab === 'tickets' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: '20px' }}>
-          <div className="table-card" style={{ padding: '10px' }}>
-            {tickets.length === 0 ? (
-              <div style={{ padding: '20px', color: '#888' }}>Обращений нет</div>
-            ) : tickets.map(t => (
-              <div
-                key={t.id}
-                onClick={() => openTicket(t)}
-                style={{
-                  padding: '10px',
-                  cursor: 'pointer',
-                  borderBottom: '1px solid #eee',
-                  background: selectedTicket?.id === t.id ? '#f0f7f2' : 'transparent'
-                }}
-              >
-                <strong style={{ display: 'block', fontSize: '13px' }}>{t.subject}</strong>
-                <span style={{ fontSize: '11px', color: '#888' }}>{t.userName} · {t.status}</span>
-              </div>
-            ))}
+          <div>
+            {/* Фильтры тикетов */}
+            <div style={{ display: 'flex', gap: '6px', marginBottom: '10px', flexWrap: 'wrap' }}>
+              {[
+                { key: 'All', label: 'Все' },
+                { key: 'New', label: 'Новые' },
+                { key: 'InProgress', label: 'В работе' },
+                { key: 'Closed', label: 'Закрытые' }
+              ].map(btn => (
+                <button
+                  key={btn.key}
+                  onClick={() => setFilter(btn.key)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '12px',
+                    border: '1px solid #ddd',
+                    background: filter === btn.key ? '#5d9468' : '#fff',
+                    color: filter === btn.key ? '#fff' : '#333',
+                    cursor: 'pointer',
+                    fontSize: '12px'
+                  }}
+                >
+                  {btn.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="table-card" style={{ padding: '10px' }}>
+              {filteredTickets.length === 0 ? (
+                <div style={{ padding: '20px', color: '#888' }}>Обращений нет</div>
+              ) : filteredTickets.map(t => (
+                <div
+                  key={t.id}
+                  onClick={() => openTicket(t)}
+                  style={{
+                    padding: '10px',
+                    cursor: 'pointer',
+                    borderBottom: '1px solid #eee',
+                    background: selectedTicket?.id === t.id ? '#f0f7f2' : 'transparent'
+                  }}
+                >
+                  <strong style={{ display: 'block', fontSize: '13px' }}>{t.subject}</strong>
+                  <span style={{ fontSize: '11px', color: '#888' }}>{t.userName} · {t.status}</span>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="table-card" style={{ padding: '20px' }}>
@@ -195,6 +264,7 @@ export default function SupportDashboard() {
                     <span style={{ fontSize: '12px', color: '#888' }}>Статус: {selectedTicket.status}</span>
                   </div>
                   <div style={{ display: 'flex', gap: '5px' }}>
+                    {/* ✅ Кнопки теперь используют PATCH через updateTicketStatus */}
                     <button className="button button-quiet" onClick={() => updateTicketStatus('InProgress')}>В работу</button>
                     <button className="button button-quiet" onClick={() => updateTicketStatus('Closed')}>Закрыть</button>
                   </div>
@@ -243,7 +313,10 @@ export default function SupportDashboard() {
           ) : announcements.map(a => (
             <div key={a.id} className="table-card" style={{ padding: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '15px' }}>
               <div style={{ flex: 1 }}>
-                <strong>{a.title}</strong>
+                <strong>{a.title}</strong>{' '}
+                <span style={{ fontSize: '11px', color: '#888' }}>
+                  {getCategory(a.category).label}
+                </span>
                 <div style={{ fontSize: '12px', color: '#888' }}>
                   {a.authorName} · {new Date(a.createdAt).toLocaleString('ru-RU')} ·{' '}
                   <span style={{ color: a.status === 'Approved' ? '#2e7d32' : a.status === 'Rejected' ? '#c62828' : '#ef6c00' }}>
