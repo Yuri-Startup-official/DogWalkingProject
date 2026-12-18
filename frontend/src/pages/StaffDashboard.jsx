@@ -24,6 +24,10 @@ export default function StaffDashboard() {
   // Пользователи
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
+  
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 5; // сколько тикетов показывать на одной странице
 
   const fetchTickets = async () => {
     try {
@@ -120,6 +124,13 @@ export default function StaffDashboard() {
     if (filter === 'All') return true;
     return t.status === filter;
   });
+
+  // Пагинация
+  const totalPages = Math.max(1, Math.ceil(filteredTickets.length / pageSize));
+  const paginatedTickets = filteredTickets.slice(
+      (currentPage - 1) * pageSize,
+      currentPage * pageSize
+  );
   
   if (!isStaff) return <Navigate to="/" replace />;
 
@@ -155,7 +166,7 @@ export default function StaffDashboard() {
             ].map(btn => (
                 <button
                     key={btn.key}
-                    onClick={() => setFilter(btn.key)}
+                    onClick={() => { setFilter(btn.key); setCurrentPage(1); }}
                     style={{
                       padding: '4px 10px',
                       borderRadius: '12px',
@@ -171,7 +182,7 @@ export default function StaffDashboard() {
             ))}
           </div>
           <div className="table-card" style={{ padding: '10px' }}>
-            {filteredTickets.map(t => (
+            {paginatedTickets.map(t => (
               <div key={t.id} onClick={() => openTicket(t)}
                 style={{ padding: '10px', cursor: 'pointer', borderBottom: '1px solid #eee', background: selectedTicket?.id === t.id ? '#f0f7f2' : 'transparent' }}>
                 <strong style={{ display: 'block', fontSize: '13px' }}>{t.subject}</strong>
@@ -179,6 +190,27 @@ export default function StaffDashboard() {
               </div>
             ))}
           </div>
+            {totalPages > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', marginTop: '10px' }}>
+                  <button
+                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                      style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #ddd', background: currentPage === 1 ? '#f5f5f5' : '#fff', cursor: currentPage === 1 ? 'not-allowed' : 'pointer' }}
+                  >
+                    ←
+                  </button>
+                  <span style={{ fontSize: '12px', color: '#666' }}>
+      {currentPage} / {totalPages}
+    </span>
+                  <button
+                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                      style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #ddd', background: currentPage === totalPages ? '#f5f5f5' : '#fff', cursor: currentPage === totalPages ? 'not-allowed' : 'pointer' }}
+                  >
+                    →
+                  </button>
+                </div>
+            )}
           </div>
           <div className="table-card" style={{ padding: '20px' }}>
             {selectedTicket ? (
