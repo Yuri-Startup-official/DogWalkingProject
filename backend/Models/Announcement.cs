@@ -14,9 +14,11 @@ public class Announcement
     [MaxLength(2000)]
     public string Content { get; set; } = string.Empty;
 
-    // Категория: lost_found, adoption, flea_market, charity, other
     [MaxLength(30)]
     public string Category { get; set; } = "other";
+
+    [MaxLength(100)]
+    public string? City { get; set; }
 
     public List<string>? ImageUrls { get; set; } = new();
 

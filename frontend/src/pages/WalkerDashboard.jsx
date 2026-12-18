@@ -8,26 +8,25 @@ export default function WalkerDashboard() {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
-  const [responses, setResponses] = useState([]); 
+  const [responses, setResponses] = useState([]);
   const showToast = useToast();
 
-    const toViewOrder = (order) => {
-    return {
-      id: order.id,
-      dog: order.dog?.name || 'Собака',
-      detail: [order.dog?.breed, order.dog?.age ? `${order.dog.age} лет` : null].filter(Boolean).join(' · '),
-      service: order.serviceType === 'Boarding' ? 'Передержка' : 'Выгул',
-      city: order.city,
-      street: order.street,
-      houseNumber: order.houseNumber,   
-      date: new Date(order.startAt).toLocaleString('ru-RU'),
-      price: 'По договорённости',
-      note: order.description,
-      state: order.status,
-    };
-  };
+  const toViewOrder = (order) => ({
+    id: order.id,
+    dog: order.dog?.name || 'Собака',
+    detail: [order.dog?.breed, order.dog?.age ? `${order.dog.age} лет` : null].filter(Boolean).join(' · '),
+    service: order.serviceType === 'Boarding' ? 'Передержка' : 'Выгул',
+    city: order.city,
+    street: order.street,
+    houseNumber: order.houseNumber,
+    date: new Date(order.startAt).toLocaleString('ru-RU'),
+    price: 'По договорённости',
+    note: order.description,
+    state: order.status,
+    raw: order,
+  });
 
-    const fetchOrders = async () => {
+  const fetchOrders = async () => {
     try {
       const { data } = await apiClient.get('/Orders/available');
       const pendingOrders = data.filter(order => order.status === 'Pending');
@@ -39,14 +38,12 @@ export default function WalkerDashboard() {
     }
   };
 
-  useEffect(() => {
-    fetchOrders();
-  }, []);
+  useEffect(() => { fetchOrders(); }, []);
 
-    const handleRespond = async (order) => {
+  const handleRespond = async (order) => {
     try {
       await apiClient.post(`/Orders/${order.id}/applications`);
-      setResponses((prev) => [...prev, order.id]); 
+      setResponses((prev) => [...prev, order.id]);
       showToast('Отклик успешно отправлен!');
     } catch (err) {
       if (err.response?.status === 409) {

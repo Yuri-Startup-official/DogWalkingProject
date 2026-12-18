@@ -10,6 +10,7 @@ export function CreateAnnouncementModal({ onClose, onSuccess, initialData = null
   const [title, setTitle] = useState(initialData?.title || '');
   const [content, setContent] = useState(initialData?.content || '');
   const [category, setCategory] = useState(initialData?.category || 'other');
+  const [city, setCity] = useState(initialData?.city || '');
   const [files, setFiles] = useState([]);
   const [previews, setPreviews] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -43,6 +44,7 @@ export function CreateAnnouncementModal({ onClose, onSuccess, initialData = null
       formData.append('title', title);
       formData.append('content', content);
       formData.append('category', category);
+      formData.append('city', city);
       files.forEach(file => formData.append('files', file));
 
       if (isEditing) {
@@ -90,6 +92,17 @@ export function CreateAnnouncementModal({ onClose, onSuccess, initialData = null
                 <option key={c.code} value={c.code}>{c.label}</option>
               ))}
             </select>
+          </label>
+
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '13px', fontWeight: 'bold' }}>
+            Город
+            <input
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              maxLength={100}
+              placeholder="Например: Москва"
+              style={{ padding: '12px', borderRadius: '8px', border: '1px solid #ddd', fontWeight: 'normal' }}
+            />
           </label>
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '13px', fontWeight: 'bold' }}>

@@ -1,5 +1,7 @@
 import { Icon } from './Icon';
 import { getCategory } from '../constants/announcementCategories';
+import { UserProfileModal } from './UserProfileModal';
+import { useState } from 'react';
 
 export function AnnouncementDetailsModal({
   announcement,
@@ -10,6 +12,7 @@ export function AnnouncementDetailsModal({
   onEdit,
   onDelete
 }) {
+  const [viewUser, setViewUser] = useState(null);
   if (!announcement) return null;
   const cat = getCategory(announcement.category);
 
@@ -24,31 +27,30 @@ export function AnnouncementDetailsModal({
           <button className="icon-button" onClick={onClose}><Icon name="close" /></button>
         </div>
 
-        {/* Шапка: автор, дата и категория */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px', flexWrap: 'wrap' }}>
-          <div className="mini-avatar" style={{ width: '40px', height: '40px' }}>
+          <div
+            className="mini-avatar"
+            style={{ width: '40px', height: '40px', cursor: 'pointer' }}
+            onClick={() => setViewUser(announcement.authorId)}
+          >
             {announcement.authorPhoto
               ? <img src={announcement.authorPhoto} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
               : '👤'}
           </div>
 
           <div>
-            <strong style={{ display: 'block' }}>{announcement.authorName}</strong>
+            <strong style={{ display: 'block', cursor: 'pointer' }} onClick={() => setViewUser(announcement.authorId)}>
+              {announcement.authorName}
+            </strong>
             <span style={{ fontSize: '12px', color: '#888' }}>
               {new Date(announcement.createdAt).toLocaleString('ru-RU')}
             </span>
           </div>
 
           <span style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            fontSize: '12px',
-            padding: '4px 10px',
-            borderRadius: '8px',
-            background: cat.color,
-            color: cat.textColor,
-            fontWeight: 'bold',
+            display: 'inline-flex', alignItems: 'center', gap: '4px',
+            fontSize: '12px', padding: '4px 10px', borderRadius: '8px',
+            background: cat.color, color: cat.textColor, fontWeight: 'bold',
             marginLeft: 'auto'
           }}>
             <Icon name={cat.icon} size={13} />
@@ -56,7 +58,12 @@ export function AnnouncementDetailsModal({
           </span>
         </div>
 
-        {/* Фото */}
+        {announcement.city && (
+          <div style={{ fontSize: '13px', color: '#555', marginBottom: '10px' }}>
+            <Icon name="pin" size={14} /> {announcement.city}
+          </div>
+        )}
+
         {announcement.imageUrls && announcement.imageUrls.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '15px' }}>
             {announcement.imageUrls.map((fileName, idx) => (
@@ -64,22 +71,13 @@ export function AnnouncementDetailsModal({
                 key={idx}
                 src={`http://localhost:5199/api/Announcements/image/${fileName}`}
                 alt="Медиа"
-                style={{
-                  width: '100%',
-                  height: 'auto',
-                  maxHeight: '500px',
-                  objectFit: 'contain',
-                  borderRadius: '12px',
-                  background: '#f5f5f5'
-                }}
+                style={{ width: '100%', height: 'auto', maxHeight: '500px', objectFit: 'contain', borderRadius: '12px', background: '#f5f5f5' }}
               />
             ))}
           </div>
         )}
 
-        <p style={{ fontSize: '15px', lineHeight: '1.6', color: '#333', whiteSpace: 'pre-wrap' }}>
-          {announcement.content}
-        </p>
+        <p style={{ fontSize: '15px', lineHeight: '1.6', color: '#333', whiteSpace: 'pre-wrap' }}>{announcement.content}</p>
 
         {(canManage || (isModerator && announcement.status === 'Pending')) && (
           <div className="modal-actions" style={{ marginTop: '20px', borderTop: '1px solid #eee', paddingTop: '15px', flexWrap: 'wrap' }}>
@@ -107,6 +105,7 @@ export function AnnouncementDetailsModal({
           </div>
         )}
       </div>
+      {viewUser && <UserProfileModal userId={viewUser} onClose={() => setViewUser(null)} />}
     </div>
   );
 }

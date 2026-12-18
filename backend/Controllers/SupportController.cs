@@ -67,9 +67,15 @@ public class SupportController : ControllerBase
         var tickets = await query
             .OrderByDescending(t => t.CreatedAt)
             .Include(t => t.User)
-            .Select(t => new {
-                t.Id, t.Subject, t.Status, t.CreatedAt,
-                UserName = t.User != null ? t.User.Name : "Пользователь"
+            .Select(t => new
+            {
+                t.Id,
+                t.UserId,
+                t.Subject,
+                t.Status,
+                t.CreatedAt,
+                UserName = t.User != null ? t.User.Name : "Пользователь",
+                UserPhoto = t.User != null ? t.User.PhotoBase64 : null
             })
             .ToListAsync();
 
@@ -93,9 +99,14 @@ public class SupportController : ControllerBase
             .Where(m => m.SupportTicketId == ticketId)
             .Include(m => m.User)
             .OrderBy(m => m.CreatedAt)
-            .Select(m => new {
-                m.Id, m.Text, m.CreatedAt, m.UserId,
+            .Select(m => new
+            {
+                m.Id,
+                m.Text,
+                m.CreatedAt,
+                m.UserId,
                 UserName = m.User!.Name,
+                UserPhoto = m.User.PhotoBase64,
                 IsSupportMessage = m.User.Role == "Admin" || m.User.Role == "Support"
             })
             .ToListAsync();
