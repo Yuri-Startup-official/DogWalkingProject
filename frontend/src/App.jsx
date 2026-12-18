@@ -172,7 +172,7 @@ export default function App() {
           <Route path="/messages" element={<PlaceholderPage />} />
           <Route path="/availability" element={<PlaceholderPage />} />
           <Route path="/services" element={<PlaceholderPage />} />
-          <Route path="/support" element={<SupportDashboard />} />
+          <Route path="/support" element={<StaffDashboard />} />
           <Route path="/announcements" element={<AnnouncementsPage />} />
           <Route path="/my-support" element={<UserSupportPage />} />
         </Route>
