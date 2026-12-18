@@ -5,7 +5,17 @@ import { PetProfileModal } from './PetProfileModal';
 import { ChatBox } from './ChatBox';
 import { SupportTicketModal } from './SupportTicketModal';
 
-export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, onComplete, onReview }) {
+export function OrderDetailsModal({
+  order,
+  isOwner,
+  onClose,
+  onCancel,
+  onStart,
+  onComplete,
+  onReview,
+  onRespond,
+  responded,
+}) {
   const [viewUser, setViewUser] = useState(null);
   const [viewPet, setViewPet] = useState(null);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
@@ -23,10 +33,14 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
     return map[status] || status;
   };
 
-  return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="order-modal" style={{ width: 'min(600px, 100%)' }}>
-        
+return (
+  <div
+    className="modal-backdrop"
+    role="presentation"
+    style={{ zIndex: 2000 }}
+    onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+  >
+    <div className="order-modal" style={{ width: 'min(600px, 100%)' }}>
         <div className="modal-heading">
           <div>
             <p className="eyebrow">ДЕТАЛИ ЗАКАЗА</p>
@@ -37,12 +51,12 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
           </button>
         </div>
 
-        {/* Блок с аватарками */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px', padding: '15px', background: '#f9f9f9', borderRadius: '12px', marginBottom: '20px' }}>
-          
           <div style={{ textAlign: 'center', cursor: 'pointer' }} onClick={() => setViewPet(order.dog)}>
             <div style={{ width: '60px', height: '60px', borderRadius: '50%', background: '#eee', overflow: 'hidden', margin: '0 auto 5px', border: '2px solid #fff', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
-              {order.dog?.photoBase64 ? <img src={order.dog.photoBase64} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ lineHeight: '60px', fontSize: '25px' }}>{order.dog?.species === 'Кошка' ? '🐈' : '🐕'}</div>}
+              {order.dog?.photoBase64
+                ? <img src={order.dog.photoBase64} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                : <div style={{ lineHeight: '60px', fontSize: '25px' }}>{order.dog?.species === 'Кошка' ? '🐈' : '🐕'}</div>}
             </div>
             <strong style={{ fontSize: '13px' }}>{order.dog?.name || 'Питомец'}</strong>
             <div style={{ fontSize: '11px', color: '#888' }}>Питомец</div>
@@ -52,7 +66,9 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
 
           <div style={{ textAlign: 'center', cursor: 'pointer' }} onClick={() => setViewUser(order.ownerId)}>
             <div style={{ width: '60px', height: '60px', borderRadius: '50%', background: '#eee', overflow: 'hidden', margin: '0 auto 5px', border: '2px solid #fff', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
-               {order.ownerPhotoBase64 ? <img src={order.ownerPhotoBase64} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ lineHeight: '60px', fontSize: '25px' }}>👤</div>}
+              {order.ownerPhotoBase64
+                ? <img src={order.ownerPhotoBase64} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                : <div style={{ lineHeight: '60px', fontSize: '25px' }}>👤</div>}
             </div>
             <strong style={{ fontSize: '13px' }}>{order.ownerName || 'Владелец'}</strong>
             <div style={{ fontSize: '11px', color: '#888' }}>Заказчик</div>
@@ -63,7 +79,9 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
               <div style={{ fontSize: '20px', color: '#ccc' }}>⇄</div>
               <div style={{ textAlign: 'center', cursor: 'pointer' }} onClick={() => setViewUser(order.walkerId)}>
                 <div style={{ width: '60px', height: '60px', borderRadius: '50%', background: '#eee', overflow: 'hidden', margin: '0 auto 5px', border: '2px solid #fff', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
-                  {order.walkerPhotoBase64 ? <img src={order.walkerPhotoBase64} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ lineHeight: '60px', fontSize: '25px' }}>👤</div>}
+                  {order.walkerPhotoBase64
+                    ? <img src={order.walkerPhotoBase64} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : <div style={{ lineHeight: '60px', fontSize: '25px' }}>👤</div>}
                 </div>
                 <strong style={{ fontSize: '13px' }}>{order.walkerName || 'Исполнитель'}</strong>
                 <div style={{ fontSize: '11px', color: '#888' }}>Исполнитель</div>
@@ -72,7 +90,6 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
           )}
         </div>
 
-        {/* Детали */}
         <div className="order-review">
           <div className="review-row">
             <span>Статус</span>
@@ -90,7 +107,7 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
             <span>Адрес</span>
             <strong>{order.street}, {order.houseNumber}</strong>
           </div>
-          
+
           <div className="review-description">
             <span>Описание от владельца</span>
             <p>{order.description || 'Описание отсутствует'}</p>
@@ -104,17 +121,14 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
           )}
         </div>
 
-        {/* Чат */}
         {order.walkerId && ['Assigned', 'InProgress', 'Completed'].includes(order.status) && (
           <ChatBox orderId={order.id} />
         )}
 
-        {/* Кнопки действий */}
         <div className="modal-actions">
-          {/* Кнопка поддержки (прижата влево) */}
-          <button 
-            type="button" 
-            className="button button-quiet" 
+          <button
+            type="button"
+            className="button button-quiet"
             onClick={() => setIsSupportOpen(true)}
             style={{ marginRight: 'auto', borderColor: '#ddd' }}
           >
@@ -122,32 +136,45 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
           </button>
 
           <button type="button" className="button button-quiet" onClick={onClose}>Закрыть</button>
-          
-          {isOwner && order.status === 'Pending' && order.applicationCount > 0 && (
+
+          {!isOwner && order.status === 'Pending' && onRespond && (
+            <button
+              type="button"
+              className={`button ${responded ? 'button-soft' : 'button-primary'}`}
+              onClick={() => onRespond(order)}
+              disabled={responded}
+            >
+              {responded
+                ? <><Icon name="check" size={16} /> Отклик отправлен</>
+                : <>Откликнуться <Icon name="arrow" size={16} /></>}
+            </button>
+          )}
+
+          {isOwner && onReview && order.status === 'Pending' && order.applicationCount > 0 && (
             <button type="button" className="button button-primary" onClick={() => onReview(order)}>
               Отклики ({order.applicationCount})
             </button>
           )}
 
-          {isOwner && ['Pending', 'Assigned'].includes(order.status) && (
+          {isOwner && onCancel && ['Pending', 'Assigned'].includes(order.status) && (
             <button type="button" className="button" style={{ background: '#ffebee', color: '#c62828' }} onClick={() => onCancel(order.id)}>
               Отменить заказ
             </button>
           )}
 
-          {!isOwner && ['Assigned', 'InProgress'].includes(order.status) && (
+          {!isOwner && onCancel && ['Assigned', 'InProgress'].includes(order.status) && (
             <button type="button" className="button" style={{ background: '#ffebee', color: '#c62828' }} onClick={() => onCancel(order.id)}>
               Отказаться от заказа
             </button>
           )}
 
-          {!isOwner && order.status === 'Assigned' && (
+          {!isOwner && onStart && order.status === 'Assigned' && (
             <button type="button" className="button button-primary" onClick={() => onStart(order.id)}>
               Начать выполнение
             </button>
           )}
 
-          {!isOwner && order.status === 'InProgress' && (
+          {!isOwner && onComplete && order.status === 'InProgress' && (
             <button type="button" className="button button-primary" onClick={() => onComplete(order.id)}>
               Завершить заказ
             </button>
@@ -155,7 +182,6 @@ export function OrderDetailsModal({ order, isOwner, onClose, onCancel, onStart, 
         </div>
       </div>
 
-      {/* Модалки */}
       {viewUser && <UserProfileModal userId={viewUser} onClose={() => setViewUser(null)} />}
       {viewPet && <PetProfileModal petId={viewPet.id} onClose={() => setViewPet(null)} />}
       {isSupportOpen && <SupportTicketModal order={order} onClose={() => setIsSupportOpen(false)} />}

@@ -5,19 +5,20 @@ import { useAuth } from '../api/context/AuthContext';
 import { useToast } from '../App';
 import { Icon } from '../components/Icon';
 import { getCategory } from '../constants/announcementCategories';
+import { UserProfileModal } from '../components/UserProfileModal';
 
 export default function SupportDashboard() {
   const { user } = useAuth();
   const showToast = useToast();
 
-  const [tab, setTab] = useState('tickets'); // tickets | announcements | users
+  const [tab, setTab] = useState('tickets');
 
   // Тикеты
   const [tickets, setTickets] = useState([]);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
-  const [filter, setFilter] = useState('All'); // 'All', 'New', 'InProgress', 'Closed'
+  const [filter, setFilter] = useState('All');
 
   // Объявления
   const [announcements, setAnnouncements] = useState([]);
@@ -26,6 +27,8 @@ export default function SupportDashboard() {
   // Пользователи
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
+
+  const [viewUser, setViewUser] = useState(null);
 
   const role = user?.role?.toLowerCase();
   const isStaff = role === 'support' || role === 'admin';
@@ -48,13 +51,9 @@ export default function SupportDashboard() {
 
   const fetchAnnouncements = async () => {
     try {
-      const { data } = await apiClient.get('/Announcements', {
-        params: { pageSize: 50 }
-      });
+      const { data } = await apiClient.get('/Announcements', { params: { pageSize: 50 } });
       setAnnouncements(data.items || []);
-      if (typeof data.pendingCount === 'number') {
-        setPendingCount(data.pendingCount);
-      }
+      if (typeof data.pendingCount === 'number') setPendingCount(data.pendingCount);
     } catch {
       showToast('Ошибка загрузки объявлений', 'error');
     }
@@ -105,7 +104,6 @@ export default function SupportDashboard() {
     }
   };
 
-  // ✅ ИСПРАВЛЕНО: используем PATCH, как в бэкенде
   const updateTicketStatus = async (status) => {
     if (!selectedTicket) return;
     try {
@@ -162,10 +160,7 @@ export default function SupportDashboard() {
     }
   };
 
-  const filteredTickets = tickets.filter(t => {
-    if (filter === 'All') return true;
-    return t.status === filter;
-  });
+  const filteredTickets = tickets.filter(t => filter === 'All' || t.status === filter);
 
   if (!isStaff) return <Navigate to="/" replace />;
 
@@ -179,36 +174,22 @@ export default function SupportDashboard() {
         </div>
       </div>
 
-      {/* Вкладки */}
       <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
-        <button
-          className={`button ${tab === 'tickets' ? 'button-primary' : 'button-quiet'}`}
-          onClick={() => setTab('tickets')}
-        >
+        <button className={`button ${tab === 'tickets' ? 'button-primary' : 'button-quiet'}`} onClick={() => setTab('tickets')}>
           <Icon name="chat" size={16} /> Обращения
         </button>
-        <button
-          className={`button ${tab === 'announcements' ? 'button-primary' : 'button-quiet'}`}
-          onClick={() => setTab('announcements')}
-        >
+        <button className={`button ${tab === 'announcements' ? 'button-primary' : 'button-quiet'}`} onClick={() => setTab('announcements')}>
           <Icon name="calendar" size={16} /> Объявления
-          {pendingCount > 0 && (
-            <span className="nav-badge" style={{ marginLeft: '6px' }}>{pendingCount}</span>
-          )}
+          {pendingCount > 0 && <span className="nav-badge" style={{ marginLeft: '6px' }}>{pendingCount}</span>}
         </button>
-        <button
-          className={`button ${tab === 'users' ? 'button-primary' : 'button-quiet'}`}
-          onClick={() => setTab('users')}
-        >
+        <button className={`button ${tab === 'users' ? 'button-primary' : 'button-quiet'}`} onClick={() => setTab('users')}>
           <Icon name="user" size={16} /> Пользователи
         </button>
       </div>
 
-      {/* ТИКЕТЫ */}
       {tab === 'tickets' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: '20px' }}>
           <div>
-            {/* Фильтры тикетов */}
             <div style={{ display: 'flex', gap: '6px', marginBottom: '10px', flexWrap: 'wrap' }}>
               {[
                 { key: 'All', label: 'Все' },
@@ -216,39 +197,34 @@ export default function SupportDashboard() {
                 { key: 'InProgress', label: 'В работе' },
                 { key: 'Closed', label: 'Закрытые' }
               ].map(btn => (
-                <button
-                  key={btn.key}
-                  onClick={() => setFilter(btn.key)}
+                <button key={btn.key} onClick={() => setFilter(btn.key)}
                   style={{
-                    padding: '4px 10px',
-                    borderRadius: '12px',
-                    border: '1px solid #ddd',
+                    padding: '4px 10px', borderRadius: '12px', border: '1px solid #ddd',
                     background: filter === btn.key ? '#5d9468' : '#fff',
-                    color: filter === btn.key ? '#fff' : '#333',
-                    cursor: 'pointer',
-                    fontSize: '12px'
-                  }}
-                >
+                    color: filter === btn.key ? '#fff' : '#333', cursor: 'pointer', fontSize: '12px'
+                  }}>
                   {btn.label}
                 </button>
               ))}
             </div>
-
             <div className="table-card" style={{ padding: '10px' }}>
               {filteredTickets.length === 0 ? (
                 <div style={{ padding: '20px', color: '#888' }}>Обращений нет</div>
               ) : filteredTickets.map(t => (
-                <div
-                  key={t.id}
-                  onClick={() => openTicket(t)}
-                  style={{
-                    padding: '10px',
-                    cursor: 'pointer',
-                    borderBottom: '1px solid #eee',
-                    background: selectedTicket?.id === t.id ? '#f0f7f2' : 'transparent'
-                  }}
-                >
-                  <strong style={{ display: 'block', fontSize: '13px' }}>{t.subject}</strong>
+                <div key={t.id} onClick={() => openTicket(t)}
+                  style={{ padding: '10px', cursor: 'pointer', borderBottom: '1px solid #eee', background: selectedTicket?.id === t.id ? '#f0f7f2' : 'transparent' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                    <div
+                      className="mini-avatar"
+                      style={{ width: '22px', height: '22px', fontSize: '10px', cursor: 'pointer' }}
+                      onClick={(e) => { e.stopPropagation(); setViewUser(t.userId); }}
+                    >
+                      {t.userPhoto
+                        ? <img src={t.userPhoto} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                        : '👤'}
+                    </div>
+                    <strong style={{ fontSize: '13px' }}>{t.subject}</strong>
+                  </div>
                   <span style={{ fontSize: '11px', color: '#888' }}>{t.userName} · {t.status}</span>
                 </div>
               ))}
@@ -264,7 +240,6 @@ export default function SupportDashboard() {
                     <span style={{ fontSize: '12px', color: '#888' }}>Статус: {selectedTicket.status}</span>
                   </div>
                   <div style={{ display: 'flex', gap: '5px' }}>
-                    {/* ✅ Кнопки теперь используют PATCH через updateTicketStatus */}
                     <button className="button button-quiet" onClick={() => updateTicketStatus('InProgress')}>В работу</button>
                     <button className="button button-quiet" onClick={() => updateTicketStatus('Closed')}>Закрыть</button>
                   </div>
@@ -272,18 +247,26 @@ export default function SupportDashboard() {
 
                 <div style={{ maxHeight: '320px', overflowY: 'auto', background: '#f9f9f9', padding: '12px', borderRadius: '10px', marginBottom: '15px' }}>
                   {messages.map(m => (
-                    <div key={m.id} style={{ marginBottom: '10px', textAlign: m.isSupportMessage ? 'right' : 'left' }}>
+                    <div key={m.id} style={{ marginBottom: '10px', display: 'flex', flexDirection: 'column', alignItems: m.isSupportMessage ? 'flex-end' : 'flex-start' }}>
                       <div style={{
-                        display: 'inline-block',
-                        padding: '8px 12px',
-                        borderRadius: '12px',
+                        display: 'inline-block', padding: '8px 12px', borderRadius: '12px',
                         background: m.isSupportMessage ? 'var(--green)' : '#fff',
-                        color: m.isSupportMessage ? '#fff' : '#333',
-                        fontSize: '13px'
+                        color: m.isSupportMessage ? '#fff' : '#333', fontSize: '13px'
                       }}>
                         {m.text}
                       </div>
-                      <div style={{ fontSize: '10px', color: '#888' }}>{m.userName}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
+                        <div
+                          className="mini-avatar"
+                          style={{ width: '18px', height: '18px', fontSize: '9px', cursor: 'pointer' }}
+                          onClick={() => setViewUser(m.userId)}
+                        >
+                          {m.userPhoto
+                            ? <img src={m.userPhoto} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                            : '👤'}
+                        </div>
+                        <span style={{ fontSize: '10px', color: '#888' }}>{m.userName}</span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -305,7 +288,6 @@ export default function SupportDashboard() {
         </div>
       )}
 
-      {/* ОБЪЯВЛЕНИЯ */}
       {tab === 'announcements' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
           {announcements.length === 0 ? (
@@ -314,9 +296,8 @@ export default function SupportDashboard() {
             <div key={a.id} className="table-card" style={{ padding: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '15px' }}>
               <div style={{ flex: 1 }}>
                 <strong>{a.title}</strong>{' '}
-                <span style={{ fontSize: '11px', color: '#888' }}>
-                  {getCategory(a.category).label}
-                </span>
+                <span style={{ fontSize: '11px', color: '#888' }}>{getCategory(a.category).label}</span>
+                {a.city && <span style={{ fontSize: '11px', color: '#888' }}> · {a.city}</span>}
                 <div style={{ fontSize: '12px', color: '#888' }}>
                   {a.authorName} · {new Date(a.createdAt).toLocaleString('ru-RU')} ·{' '}
                   <span style={{ color: a.status === 'Approved' ? '#2e7d32' : a.status === 'Rejected' ? '#c62828' : '#ef6c00' }}>
@@ -337,7 +318,6 @@ export default function SupportDashboard() {
         </div>
       )}
 
-      {/* ПОЛЬЗОВАТЕЛИ */}
       {tab === 'users' && (
         <div>
           <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
@@ -373,6 +353,8 @@ export default function SupportDashboard() {
           </div>
         </div>
       )}
+
+      {viewUser && <UserProfileModal userId={viewUser} onClose={() => setViewUser(null)} />}
     </div>
   );
 }

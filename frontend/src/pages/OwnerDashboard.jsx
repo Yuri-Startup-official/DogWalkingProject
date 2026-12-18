@@ -4,7 +4,6 @@ import apiClient from '../api/client';
 import { useAuth } from '../api/context/AuthContext';
 import { MapPage } from '../components/MapPage';
 import { CandidatesModal } from '../components/CandidatesModal';
-import { Icon } from '../components/Icon';
 
 export default function OwnerDashboard() {
   const { user } = useAuth();
@@ -15,26 +14,24 @@ export default function OwnerDashboard() {
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // Функция для преобразования данных с бэкенда в формат карты
-      const toViewOrder = (order) => {
-    return {
-      id: order.id,
-      dog: order.dog?.name || 'Собака',
-      detail: [order.dog?.breed, order.dog?.age ? `${order.dog.age} лет` : null].filter(Boolean).join(' · '),
-      service: order.serviceType === 'Boarding' ? 'Передержка' : 'Выгул',
-      city: order.city,
-      street: order.street,
-      houseNumber: order.houseNumber,    
-      date: new Date(order.startAt).toLocaleString('ru-RU'),
-      price: 'По договорённости',
-      note: order.description,
-      state: order.status,
-    };
-  };
+  const toViewOrder = (order) => ({
+    id: order.id,
+    dog: order.dog?.name || 'Собака',
+    detail: [order.dog?.breed, order.dog?.age ? `${order.dog.age} лет` : null].filter(Boolean).join(' · '),
+    service: order.serviceType === 'Boarding' ? 'Передержка' : 'Выгул',
+    city: order.city,
+    street: order.street,
+    houseNumber: order.houseNumber,
+    date: new Date(order.startAt).toLocaleString('ru-RU'),
+    price: 'По договорённости',
+    note: order.description,
+    state: order.status === 'Pending' ? 'Ищет исполнителя' : order.status,
+    raw: order,
+  });
+
   const fetchOrders = async () => {
     try {
-      if (!user?.publicId) return;
-      const { data } = await apiClient.get(`/Orders/owner/${user.publicId}`);
+      const { data } = await apiClient.get('/Orders/mine');
       setOrders(data.map(toViewOrder));
       if (data.length > 0 && !selectedId) setSelectedId(data[0].id);
     } catch (err) {
@@ -42,9 +39,7 @@ export default function OwnerDashboard() {
     }
   };
 
-  useEffect(() => {
-    fetchOrders();
-  }, [user]);
+  useEffect(() => { fetchOrders(); }, [user]);
 
   const handleReview = async (order) => {
     setCandidateOrder(order);
@@ -65,7 +60,7 @@ export default function OwnerDashboard() {
     try {
       await apiClient.put(`/Orders/${candidateOrder.id}/assign/${candidate.walkerId}`);
       setCandidateOrder(null);
-      fetchOrders(); // Обновляем список
+      fetchOrders();
       alert('Исполнитель назначен!');
     } catch (err) {
       alert('Ошибка при назначении');
@@ -83,7 +78,7 @@ export default function OwnerDashboard() {
         onReview={handleReview}
         responses={[]}
       />
-      
+
       {candidateOrder && (
         <CandidatesModal
           order={candidateOrder}

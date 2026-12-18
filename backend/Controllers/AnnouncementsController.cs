@@ -32,12 +32,14 @@ public class AnnouncementsController : ControllerBase
         var title = Request.Form["title"].ToString().Trim();
         var content = Request.Form["content"].ToString().Trim();
         var category = Request.Form["category"].ToString().Trim();
+        var city = Request.Form["city"].ToString().Trim();
 
         if (string.IsNullOrWhiteSpace(title)) return BadRequest("Заголовок не может быть пустым.");
         if (title.Length > 150) return BadRequest("Заголовок не должен превышать 150 символов.");
         if (string.IsNullOrWhiteSpace(content)) return BadRequest("Текст объявления не может быть пустым.");
         if (content.Length > 2000) return BadRequest("Текст объявления не должен превышать 2000 символов.");
         if (!AllowedCategories.Contains(category)) category = "other";
+        if (city.Length > 100) return BadRequest("Город не должен превышать 100 символов.");
 
         var imageUrls = await SaveFiles(files);
         if (imageUrls == null) return BadRequest("Один из файлов не является допустимым изображением или слишком большой.");
@@ -48,6 +50,7 @@ public class AnnouncementsController : ControllerBase
             Title = title,
             Content = content,
             Category = category,
+            City = string.IsNullOrWhiteSpace(city) ? null : city,
             ImageUrls = imageUrls,
             Status = "Pending"
         };
@@ -69,16 +72,19 @@ public class AnnouncementsController : ControllerBase
         var title = Request.Form["title"].ToString().Trim();
         var content = Request.Form["content"].ToString().Trim();
         var category = Request.Form["category"].ToString().Trim();
+        var city = Request.Form["city"].ToString().Trim();
 
         if (string.IsNullOrWhiteSpace(title)) return BadRequest("Заголовок не может быть пустым.");
         if (title.Length > 150) return BadRequest("Заголовок не должен превышать 150 символов.");
         if (string.IsNullOrWhiteSpace(content)) return BadRequest("Текст объявления не может быть пустым.");
         if (content.Length > 2000) return BadRequest("Текст объявления не должен превышать 2000 символов.");
         if (!AllowedCategories.Contains(category)) category = "other";
+        if (city.Length > 100) return BadRequest("Город не должен превышать 100 символов.");
 
         announcement.Title = title;
         announcement.Content = content;
         announcement.Category = category;
+        announcement.City = string.IsNullOrWhiteSpace(city) ? null : city;
 
         if (files != null && files.Any())
         {
@@ -114,6 +120,7 @@ public class AnnouncementsController : ControllerBase
     public async Task<IActionResult> GetAnnouncements(
         [FromQuery] string? category,
         [FromQuery] string? search,
+        [FromQuery] string? city,
         [FromQuery] string sort = "newest",
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 12)
@@ -128,20 +135,30 @@ public class AnnouncementsController : ControllerBase
             baseQuery = baseQuery.Where(a => a.Status == "Approved" || a.AuthorId == CurrentUserId);
         }
 
-        var categoryCounts = new Dictionary<string, int>();
-        categoryCounts["all"] = await baseQuery.CountAsync();
-        foreach (var c in AllowedCategories)
-        {
-            categoryCounts[c] = await baseQuery.CountAsync(a => a.Category == c);
-        }
+        var cities = await baseQuery
+            .Where(a => a.City != null && a.City != "")
+            .Select(a => a.City!)
+            .Distinct()
+            .OrderBy(c => c)
+            .ToListAsync();
 
-        var pendingCount = 0;
-        if (IsModerator)
-        {
-            pendingCount = await _context.Announcements.CountAsync(a => a.Status == "Pending");
-        }
+        var pendingCount = IsModerator
+            ? await _context.Announcements.CountAsync(a => a.Status == "Pending")
+            : 0;
 
         var query = baseQuery;
+
+        if (!string.IsNullOrWhiteSpace(city))
+        {
+            query = query.Where(a => a.City == city);
+        }
+
+        var categoryCounts = new Dictionary<string, int>();
+        categoryCounts["all"] = await query.CountAsync();
+        foreach (var c in AllowedCategories)
+        {
+            categoryCounts[c] = await query.CountAsync(a => a.Category == c);
+        }
 
         if (!string.IsNullOrWhiteSpace(category) && AllowedCategories.Contains(category))
         {
@@ -173,6 +190,7 @@ public class AnnouncementsController : ControllerBase
                 a.Title,
                 a.Content,
                 a.Category,
+                a.City,
                 a.ImageUrls,
                 a.Status,
                 a.CreatedAt,
@@ -188,7 +206,8 @@ public class AnnouncementsController : ControllerBase
             page,
             pageSize,
             categoryCounts,
-            pendingCount
+            pendingCount,
+            cities
         });
     }
 

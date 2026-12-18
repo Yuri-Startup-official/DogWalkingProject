@@ -5,6 +5,7 @@ import { useToast } from '../App';
 import { Icon } from '../components/Icon';
 import { CreateAnnouncementModal } from '../components/CreateAnnouncementModal';
 import { AnnouncementDetailsModal } from '../components/AnnouncementDetailsModal';
+import { UserProfileModal } from '../components/UserProfileModal';
 import { ANNOUNCEMENT_CATEGORIES, getCategory } from '../constants/announcementCategories';
 
 const PAGE_SIZE = 12;
@@ -15,6 +16,8 @@ export default function AnnouncementsPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [categoryCounts, setCategoryCounts] = useState({});
+  const [cities, setCities] = useState([]);
+  const [cityFilter, setCityFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAnnouncement, setEditingAnnouncement] = useState(null);
@@ -24,11 +27,11 @@ export default function AnnouncementsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sort, setSort] = useState('newest');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [viewUser, setViewUser] = useState(null);
   const showToast = useToast();
 
   const isModerator = user?.role?.toLowerCase() === 'support' || user?.role?.toLowerCase() === 'admin';
 
-  // debounce поиска
   useEffect(() => {
     const timer = setTimeout(() => {
       setSearchQuery(searchInput);
@@ -46,6 +49,7 @@ export default function AnnouncementsPage() {
           params: {
             category: activeCategory === 'all' ? undefined : activeCategory,
             search: searchQuery || undefined,
+            city: cityFilter || undefined,
             sort,
             page,
             pageSize: PAGE_SIZE
@@ -55,6 +59,7 @@ export default function AnnouncementsPage() {
           setAnnouncements(data.items || []);
           setTotal(data.total || 0);
           setCategoryCounts(data.categoryCounts || {});
+          setCities(data.cities || []);
         }
       } catch (err) {
         if (!cancelled) showToast('Не удалось загрузить ленту', 'error');
@@ -64,7 +69,7 @@ export default function AnnouncementsPage() {
     };
     load();
     return () => { cancelled = true; };
-  }, [activeCategory, searchQuery, sort, page, refreshKey]);
+  }, [activeCategory, searchQuery, cityFilter, sort, page, refreshKey]);
 
   const handleSuccess = () => {
     setPage(1);
@@ -143,7 +148,7 @@ export default function AnnouncementsPage() {
         ))}
       </div>
 
-      {/* Поиск и сортировка */}
+      {/* Поиск, сортировка, город */}
       <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap' }}>
         <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
           <input
@@ -161,6 +166,15 @@ export default function AnnouncementsPage() {
             <Icon name="search" size={16} />
           </span>
         </div>
+
+        <select
+          value={cityFilter}
+          onChange={(e) => { setCityFilter(e.target.value); setPage(1); }}
+          style={{ padding: '10px', borderRadius: '8px', border: '1px solid #ddd' }}
+        >
+          <option value="">Все города</option>
+          {cities.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
 
         <select
           value={sort}
@@ -229,14 +243,21 @@ export default function AnnouncementsPage() {
                     </p>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '12px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <div className="mini-avatar" style={{ width: '28px', height: '28px', fontSize: '12px' }}>
+                        <div
+                          className="mini-avatar"
+                          style={{ width: '28px', height: '28px', fontSize: '12px', cursor: 'pointer' }}
+                          onClick={(e) => { e.stopPropagation(); setViewUser(post.authorId); }}
+                        >
                           {post.authorPhoto
                             ? <img src={post.authorPhoto} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
                             : '👤'}
                         </div>
                         <span style={{ fontSize: '12px', color: '#666' }}>{post.authorName}</span>
                       </div>
-                      <span style={{ fontSize: '11px', color: '#888' }}>{new Date(post.createdAt).toLocaleDateString('ru-RU')}</span>
+                      <div style={{ textAlign: 'right' }}>
+                        {post.city && <div style={{ fontSize: '11px', color: '#888' }}>{post.city}</div>}
+                        <span style={{ fontSize: '11px', color: '#888' }}>{new Date(post.createdAt).toLocaleDateString('ru-RU')}</span>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -284,7 +305,12 @@ export default function AnnouncementsPage() {
           canManage={isModerator || selected.authorId === user?.id}
           onEdit={handleEdit}
           onDelete={handleDelete}
+          onViewUser={setViewUser}
         />
+      )}
+
+      {viewUser && (
+        <UserProfileModal userId={viewUser} onClose={() => setViewUser(null)} />
       )}
     </div>
   );

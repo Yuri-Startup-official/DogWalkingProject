@@ -1,58 +1,91 @@
 import { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import icon from 'leaflet/dist/images/marker-icon.png';
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
 
-let DefaultIcon = L.icon({
-    iconUrl: icon,
-    shadowUrl: iconShadow,
-    iconSize: [25, 41],
-    iconAnchor: [12, 41]
+const DefaultIcon = L.icon({
+  iconUrl: icon,
+  shadowUrl: iconShadow,
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
 });
 L.Marker.prototype.options.icon = DefaultIcon;
 
+const geocodeCache = new Map();
+
+function MapUpdater({ orders }) {
+  const map = useMap();
+
+  useEffect(() => {
+    const positions = orders
+      .filter(o => Array.isArray(o.position) && o.position.length === 2)
+      .map(o => o.position);
+
+    if (positions.length === 1) {
+      map.setView(positions[0], 13);
+    } else if (positions.length > 1) {
+      map.fitBounds(positions, { padding: [50, 50] });
+    }
+  }, [orders, map]);
+
+  return null;
+}
+
 export function LeafletMap({ orders, selectedId, onSelect }) {
   const [geocodedOrders, setGeocodedOrders] = useState([]);
-  const center = [55.7558, 37.6173]; // Москва
+  const defaultCenter = [55.7558, 37.6173];
 
   const getCoordinates = async (address) => {
+    if (geocodeCache.has(address)) return geocodeCache.get(address);
+
     try {
-      // Добавляем "Россия" для точности
       const query = encodeURIComponent(`${address}, Россия`);
       const res = await fetch(`https://photon.komoot.io/api/?q=${query}&limit=1`);
       const data = await res.json();
-      
+
       if (data.features && data.features.length > 0) {
         const [lon, lat] = data.features[0].geometry.coordinates;
-        console.log(`✅ Адрес найден: ${address} -> [${lat}, ${lon}]`);
-        return [lat, lon];
-      } else {
-        console.warn(`❌ Адрес не найден API: ${address}`);
+        const pos = [lat, lon];
+        geocodeCache.set(address, pos);
+        return pos;
       }
-    } catch (error) {
-      console.error('Ошибка геокодирования:', error);
+    } catch (e) {
+      console.error('Ошибка геокодинга:', e);
     }
-    return null; // Если не нашли — возвращаем null (точка не появится)
+    return null;
   };
 
   useEffect(() => {
+    let cancelled = false;
+
     const geocodeAll = async () => {
       const updated = await Promise.all(
         orders.map(async (order) => {
-          // Проверяем, есть ли вообще данные
-          if (!order.city || !order.street) {
-            console.warn('⚠️ В заказе нет города или улицы:', order);
-            return { ...order, position: null };
+          if (Array.isArray(order.position) && order.position.length === 2) {
+            return order;
           }
 
-          const address = `${order.city}, ${order.street}, ${order.houseNumber || ''}`.trim();
-          const position = await getCoordinates(address);
+          const fullAddress = [order.city, order.street, order.houseNumber]
+            .filter(Boolean)
+            .join(', ');
+
+          let position = null;
+
+          if (order.city && order.street) {
+            position = await getCoordinates(fullAddress);
+          }
+
+          if (!position && order.city) {
+            position = await getCoordinates(order.city);
+          }
+
           return { ...order, position };
         })
       );
-      setGeocodedOrders(updated);
+
+      if (!cancelled) setGeocodedOrders(updated);
     };
 
     if (orders.length > 0) {
@@ -60,31 +93,39 @@ export function LeafletMap({ orders, selectedId, onSelect }) {
     } else {
       setGeocodedOrders([]);
     }
+
+    return () => { cancelled = true; };
   }, [orders]);
 
   return (
-    <div style={{ height: '100%', width: '100%', borderRadius: '15px', overflow: 'hidden' }}>
-      <MapContainer center={center} zoom={11} style={{ height: '100%', width: '100%' }}>
+    <div
+    style={{
+      height: '100%',
+      width: '100%',
+      borderRadius: '15px',
+      overflow: 'hidden',
+      position: 'relative',
+      zIndex: 0,
+      isolation: 'isolate',
+    }}
+  >
+      <MapContainer center={defaultCenter} zoom={11} style={{ height: '100%', width: '100%' }}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        {geocodedOrders.map((order) => (
+        <MapUpdater orders={geocodedOrders} />
+
+        {geocodedOrders.map(order => (
           order.position && (
-            <Marker 
-              key={order.id} 
+            <Marker
+              key={order.id}
               position={order.position}
               eventHandlers={{
-                click: () => onSelect(order.id),
+                click: () => onSelect?.(order.id),
               }}
-            >
-              <Popup>
-                <strong>{order.service}</strong> <br />
-                {order.dog?.name || 'Питомец'} <br />
-                {order.city}
-              </Popup>
-            </Marker>
+            />
           )
         ))}
       </MapContainer>
