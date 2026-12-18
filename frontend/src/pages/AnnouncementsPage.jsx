@@ -125,7 +125,7 @@ export default function AnnouncementsPage() {
         </button>
       </div>
 
-      {/* Категории-чипы */}
+      {/* Категории-чипы со счётчиками */}
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '15px' }}>
         <button
           className={`button ${activeCategory === 'all' ? 'button-primary' : 'button-quiet'}`}
