@@ -166,6 +166,10 @@ export function CreateAnnouncementModal({ onClose, onSuccess, initialData = null
             </label>
           </div>
 
+          <p style={{ fontSize: '11px', color: '#888', textAlign: 'center', marginTop: '10px' }}>
+  Размещая объявление, вы соглашаетесь с <a href="/rules" target="_blank" rel="noreferrer">правилами</a>.
+</p>
+
           <div className="modal-actions" style={{ marginTop: '10px' }}>
             <button type="button" className="button button-quiet" onClick={onClose}>Отмена</button>
             <button type="submit" className="button button-primary" disabled={isLoading}>

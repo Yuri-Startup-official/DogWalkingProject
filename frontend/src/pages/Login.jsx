@@ -9,6 +9,7 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('owner');
+  const [agreeToRules, setAgreeToRules] = useState(false);
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -18,6 +19,13 @@ export default function Login() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setMessage('');
+
+    // Проверка согласия с правилами при регистрации
+    if (isRegister && !agreeToRules) {
+      setMessage('Пожалуйста, подтвердите согласие с правилами сервиса.');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -30,6 +38,7 @@ export default function Login() {
         });
         setMessage(response.data.message || 'Аккаунт создан. Теперь можно войти.');
         setIsRegister(false);
+        setAgreeToRules(false);
       } else {
         const response = await apiClient.post('/Users/login', { email, password });
         const user = response.data.user;
@@ -94,12 +103,12 @@ export default function Login() {
           <p className="auth-kicker">{isRegister ? 'СОЗДАТЬ АККАУНТ' : 'С ВОЗВРАЩЕНИЕМ'}</p>
           <h2>{isRegister ? 'Присоединяйтесь' : 'Войти в аккаунт'}</h2>
           <p className="auth-intro">
-            {isRegister ? 'Создайте защищённый профиль, чтобы начать.' : 'Введите данные, чтобы продолжить.'}
+            {isRegister ? 'Давайте познакомимся, чтобы начать!' : 'Введите данные, чтобы продолжить.'}
           </p>
 
           {message && (
             <div
-              className={`auth-message ${/не удалось|ошибка|неверный|уже существует|заблокирован/i.test(message) ? 'error' : ''}`}
+              className={`auth-message ${/не удалось|ошибка|неверный|уже существует|заблокирован|подтвердите/i.test(message) ? 'error' : ''}`}
               role="status"
             >
               {message}
@@ -159,6 +168,49 @@ export default function Login() {
               </label>
             )}
 
+            {isRegister && (
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '10px',
+                  fontSize: '13px',
+                  lineHeight: '1.4',
+                  fontWeight: 'normal',
+                  color: '#444',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={agreeToRules}
+                  onChange={(e) => setAgreeToRules(e.target.checked)}
+                  style={{
+                    marginTop: '2px',
+                    width: '16px',
+                    height: '16px',
+                    flexShrink: 0,
+                    accentColor: 'var(--green)',
+                    cursor: 'pointer',
+                  }}
+                />
+                <span>
+                  Я согласен(на) с{' '}
+                  <a
+                    href="/rules"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: 'var(--green)', textDecoration: 'underline', fontWeight: 600 }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    правилами пользования
+                  </a>{' '}
+                  и политикой конфиденциальности
+                </span>
+              </label>
+            )}
+
             <button className="auth-submit" type="submit" disabled={isLoading}>
               {isLoading ? 'Подождите…' : isRegister ? 'Создать аккаунт' : 'Войти'}
               <span>→</span>
@@ -171,6 +223,7 @@ export default function Login() {
               onClick={() => {
                 setIsRegister(!isRegister);
                 setMessage('');
+                setAgreeToRules(false);
               }}
             >
               {isRegister ? 'Войти' : 'Создать аккаунт'}
@@ -178,7 +231,11 @@ export default function Login() {
           </div>
 
           <p className="auth-legal">
-            Продолжая, вы соглашаетесь с правилами сервиса и политикой конфиденциальности.
+            Продолжая, вы соглашаетесь с{' '}
+            <a href="/rules" target="_blank" rel="noreferrer" style={{ color: 'var(--green)', textDecoration: 'underline' }}>
+              правилами сервиса
+            </a>{' '}
+            и политикой конфиденциальности.
           </p>
         </div>
       </section>

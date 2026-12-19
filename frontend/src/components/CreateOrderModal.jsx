@@ -103,6 +103,17 @@ export function CreateOrderModal({ onClose, onCreate, dogs }) {
           </div>
         )}
         
+<p className="privacy-note" style={{ marginTop: '10px' }}>
+  <Icon name="shield" size={16} />
+  <span>
+    Пожалуйста, ознакомьтесь с{' '}
+    <a href="/rules" target="_blank" rel="noreferrer" style={{ color: 'var(--green)', fontWeight: 'bold' }}>
+      правилами
+    </a>{' '}
+    для владельцев и исполнителей.
+  </span>
+</p>
+
         <div className="modal-actions">
           <button type="button" className="button button-quiet" onClick={step === 2 ? () => setStep(1) : onClose}>{step === 2 ? 'Назад' : 'Отмена'}</button>
           <button type="submit" className="button button-primary">{step === 1 ? 'Проверить заказ' : 'Опубликовать заказ'} <Icon name={step === 1 ? 'arrow' : 'check'} size={16} /></button>
