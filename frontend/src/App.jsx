@@ -17,6 +17,7 @@ import './App.css';
 import UserSupportPage from './pages/UserSupportPage';
 import StaffDashboard from './pages/StaffDashboard';
 import apiClient from './api/client';
+import RulesPage from './pages/RulesPage';
 
 function RequireAuth() {
   const { isAuthenticated, loading } = useAuth();
@@ -63,6 +64,7 @@ function DashboardLayout() {
     { path: '/profile', label: 'Профиль', icon: 'user' },
     { path: '/messages', label: 'Сообщения', icon: 'chat' },
     { path: '/my-support', label: 'Поддержка', icon: 'chat' },
+    { path: '/rules', label: 'Правила', icon: 'shield' },
   ];
 
   const walkerNav = [
@@ -74,12 +76,15 @@ function DashboardLayout() {
     { path: '/availability', label: 'Доступность', icon: 'clock' },
     { path: '/services', label: 'Услуги', icon: 'sliders' },
     { path: '/my-support', label: 'Поддержка', icon: 'chat' },
+    { path: '/rules', label: 'Правила', icon: 'shield' },
   ];
 
   const supportNav = [
     { path: '/support', label: 'Панель поддержки', icon: 'shield' },
     { path: '/announcements', label: 'Объявления', icon: 'chat' },
     { path: '/profile', label: 'Профиль', icon: 'user' },
+    { path: '/rules', label: 'Правила', icon: 'shield' },
+    { path: '/rules', label: 'Правила', icon: 'shield' },
   ];
 
   const nav = isSupport ? supportNav : isOwner ? ownerNav : walkerNav;
@@ -175,6 +180,7 @@ export default function App() {
           <Route path="/support" element={<StaffDashboard />} />
           <Route path="/announcements" element={<AnnouncementsPage />} />
           <Route path="/my-support" element={<UserSupportPage />} />
+          <Route path="/rules" element={<RulesPage />} />
         </Route>
       </Route>
 
