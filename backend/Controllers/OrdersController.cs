@@ -47,7 +47,7 @@ public class OrdersController : ControllerBase
 
     public sealed record DogSummaryDto(int Id, string Name, string Breed, int? Age, string? PhotoBase64, string? Species);
 
-     public sealed record OrderListDto(
+    public sealed record OrderListDto(
         int Id, string ServiceType, string Status, DateTime StartAt, DateTime? EndAt, 
         int? DurationMinutes, string City, string Street, string HouseNumber, string Description, 
         string? ReportText, int ApplicationCount, string? ApplicationStatus, 
@@ -197,7 +197,7 @@ public class OrdersController : ControllerBase
             .Where(application => application.OrderId == orderId)
             .Include(application => application.Walker)
             .OrderBy(application => application.CreatedAt)
-                        .Select(application => new OrderApplicationDto(
+            .Select(application => new OrderApplicationDto(
                 application.WalkerId,
                 application.Walker!.Name,
                 application.Status,
@@ -269,6 +269,36 @@ public class OrdersController : ControllerBase
         return NoContent();
     }
 
+    // НОВЫЙ ЭНДПОИНТ: история сообщений чата по заказу
+    [Authorize(Roles = "Owner,Walker")]
+    [HttpGet("{orderId:int}/messages")]
+    public async Task<IActionResult> GetOrderMessages(int orderId)
+    {
+        var userId = CurrentUserId;
+
+        var order = await _context.Orders
+            .AsNoTracking()
+            .FirstOrDefaultAsync(o => o.Id == orderId && (o.OwnerId == userId || o.WalkerId == userId));
+
+        if (order == null)
+            return StatusCode(403, "Вы не являетесь участником этого заказа.");
+
+        var messages = await _context.OrderMessages
+            .AsNoTracking()
+            .Where(m => m.OrderId == orderId)
+            .OrderBy(m => m.CreatedAt)
+            .Select(m => new
+            {
+                m.Id,
+                m.SenderId,
+                m.Text,
+                m.CreatedAt
+            })
+            .ToListAsync();
+
+        return Ok(messages);
+    }
+
     [Authorize(Roles = "Owner,Walker")] 
     [HttpPut("{orderId:int}/cancel")]
     public async Task<IActionResult> CancelOrder(int orderId)
@@ -301,7 +331,7 @@ public class OrdersController : ControllerBase
 
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-        private static OrderListDto ToOrderListDto(Order order, bool revealLocation, string? applicationStatus)
+    private static OrderListDto ToOrderListDto(Order order, bool revealLocation, string? applicationStatus)
     {
         return new OrderListDto(
             order.Id,

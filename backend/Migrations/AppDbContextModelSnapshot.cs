@@ -270,6 +270,40 @@ namespace DogWalkingApp.Api.Migrations
                     b.ToTable("OrderApplications");
                 });
 
+            modelBuilder.Entity("DogWalkingApp.Api.Models.OrderMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SenderId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("SenderId");
+
+                    b.ToTable("OrderMessages");
+                });
+
             modelBuilder.Entity("DogWalkingApp.Api.Models.Review", b =>
                 {
                     b.Property<int>("Id")
@@ -562,6 +596,25 @@ namespace DogWalkingApp.Api.Migrations
                     b.Navigation("Order");
 
                     b.Navigation("Walker");
+                });
+
+            modelBuilder.Entity("DogWalkingApp.Api.Models.OrderMessage", b =>
+                {
+                    b.HasOne("DogWalkingApp.Api.Models.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DogWalkingApp.Api.Models.User", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Sender");
                 });
 
             modelBuilder.Entity("DogWalkingApp.Api.Models.Review", b =>

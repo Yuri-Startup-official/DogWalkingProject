@@ -17,8 +17,10 @@ public class AppDbContext : DbContext
     public DbSet<SupportMessage> SupportMessages { get; set; }
     public DbSet<Announcement> Announcements { get; set; }
     public DbSet<Warning> Warnings { get; set; }
-
+    public DbSet<OrderMessage> OrderMessages { get; set; }
     protected override void OnModelCreating(ModelBuilder modelBuilder)
+
+    
     {
         base.OnModelCreating(modelBuilder);
         
