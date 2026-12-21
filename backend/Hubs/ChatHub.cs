@@ -22,12 +22,20 @@ public class ChatHub : Hub
 
     public async Task SendMessage(string orderId, string text)
     {
-        // Берем ID пользователя из авторизованного контекста (WebSocket токена)
         var userId = Context.UserIdentifier;
-        
-        // ВАЛИДАЦИЯ БЕЗОПАСНОСТИ: ограничиваем длину сообщения (защита от DoS)
         if (string.IsNullOrWhiteSpace(text) || text.Length > 1000) return;
 
-        await Clients.Group(orderId).SendAsync("ReceiveMessage", userId, text, DateTime.UtcNow);
+        var message = new OrderMessage
+        {
+            OrderId = int.Parse(orderId),
+            SenderId = int.Parse(userId!),
+            Text = text.Trim(),
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _context.OrderMessages.Add(message);
+        await _context.SaveChangesAsync();
+
+        await Clients.Group(orderId).SendAsync("ReceiveMessage", userId, text, message.CreatedAt);
     }
 }
