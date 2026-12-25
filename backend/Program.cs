@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using DogWalkingApp.Api.Hubs;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
+using DogWalkingApp.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 var frontendOrigin = builder.Configuration["Frontend:Origin"] ?? "http://localhost:5173";
@@ -43,6 +44,7 @@ builder.Services.AddAuthentication(BearerSessionAuthenticationHandler.SchemeName
 builder.Services.AddAuthorization();
 
 builder.Services.AddSignalR();
+builder.Services.AddScoped<NotificationService>();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -132,5 +134,6 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.MapHub<ChatHub>("/chatHub");
+app.MapHub<NotificationHub>("/notificationHub");
 
 app.Run();

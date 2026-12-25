@@ -1,8 +1,9 @@
-import { createContext, useContext, useState, useEffect } from 'react';
-import { Toast } from './components/Toast';
 import { Routes, Route, Navigate, NavLink, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from './api/context/AuthContext';
 import { Icon } from './components/Icon';
+import { ToastProvider } from './context/ToastContext';
+import { NotificationProvider } from './context/NotificationContext';
+import { NotificationBell } from './components/NotificationBell';
 import Login from './pages/Login';
 import MyPets from './pages/MyPets';
 import CreateOrder from './pages/CreateOrder';
@@ -11,13 +12,13 @@ import WalkerDashboard from './pages/WalkerDashboard';
 import MyOrders from './pages/MyOrders';
 import Profile from './pages/Profile';
 import PlaceholderPage from './pages/PlaceholderPage';
-import SupportDashboard from './pages/SupportDashboard';
-import AnnouncementsPage from './pages/AnnouncementsPage';
-import './App.css';
-import UserSupportPage from './pages/UserSupportPage';
 import StaffDashboard from './pages/StaffDashboard';
-import apiClient from './api/client';
+import AnnouncementsPage from './pages/AnnouncementsPage';
+import UserSupportPage from './pages/UserSupportPage';
 import RulesPage from './pages/RulesPage';
+import './App.css';
+
+export { useToast } from './context/ToastContext';
 
 function RequireAuth() {
   const { isAuthenticated, loading } = useAuth();
@@ -33,27 +34,12 @@ function DashboardLayout() {
   const role = user?.role?.toLowerCase();
   const isOwner = role === 'owner';
   const isSupport = role === 'support' || role === 'admin';
-  const [pendingAnnouncementsCount, setPendingAnnouncementsCount] = useState(0);
-  const [newTicketsCount, setNewTicketsCount] = useState(0);
 
-  useEffect(() => {
-    if (!isSupport) return;
-    const fetchCounts = async () => {
-      try {
-        const [annRes, tickRes] = await Promise.all([
-          apiClient.get('/Announcements/pending-count'),
-          apiClient.get('/Support/tickets/count')
-        ]);
-        setPendingAnnouncementsCount(annRes.data.count || 0);
-        setNewTicketsCount(tickRes.data.count || 0);
-      } catch {}
-    };
-    fetchCounts();
-    const id = setInterval(fetchCounts, 30000);
-    return () => clearInterval(id);
-  }, [isSupport]);
-
-  const totalSupportBadge = pendingAnnouncementsCount + newTicketsCount;
+  // Вот эта функция и вызывала ошибку, так как её не было
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
 
   const ownerNav = [
     { path: '/owner', label: 'Карта', icon: 'map' },
@@ -61,34 +47,28 @@ function DashboardLayout() {
     { path: '/pets', label: 'Мои собаки', icon: 'paw' },
     { path: '/create-order', label: 'Создать заказ', icon: 'plus' },
     { path: '/announcements', label: 'Доска объявлений', icon: 'chat' },
-    { path: '/profile', label: 'Профиль', icon: 'user' },
-    { path: '/messages', label: 'Сообщения', icon: 'chat' },
     { path: '/my-support', label: 'Поддержка', icon: 'chat' },
     { path: '/rules', label: 'Правила', icon: 'shield' },
+    { path: '/profile', label: 'Профиль', icon: 'user' },
   ];
 
   const walkerNav = [
     { path: '/walker', label: 'Карта заказов', icon: 'map' },
     { path: '/orders', label: 'Мои заказы', icon: 'calendar' },
     { path: '/announcements', label: 'Доска объявлений', icon: 'chat' },
-    { path: '/profile', label: 'Профиль', icon: 'user' },
-    { path: '/messages', label: 'Сообщения', icon: 'chat' },
-    { path: '/availability', label: 'Доступность', icon: 'clock' },
-    { path: '/services', label: 'Услуги', icon: 'sliders' },
     { path: '/my-support', label: 'Поддержка', icon: 'chat' },
     { path: '/rules', label: 'Правила', icon: 'shield' },
+    { path: '/profile', label: 'Профиль', icon: 'user' },
   ];
 
   const supportNav = [
     { path: '/support', label: 'Панель поддержки', icon: 'shield' },
     { path: '/announcements', label: 'Объявления', icon: 'chat' },
+    { path: '/rules', label: 'Правила', icon: 'shield' },
     { path: '/profile', label: 'Профиль', icon: 'user' },
-    { path: '/rules', label: 'Правила', icon: 'shield' },
-    { path: '/rules', label: 'Правила', icon: 'shield' },
   ];
 
   const nav = isSupport ? supportNav : isOwner ? ownerNav : walkerNav;
-
   const homePath = isSupport ? '/support' : isOwner ? '/owner' : '/walker';
   const roleLabel = isSupport ? 'Сотрудник' : isOwner ? 'Владелец' : 'Выгульщик';
 
@@ -99,21 +79,23 @@ function DashboardLayout() {
           <span className="brand-mark"><Icon name="paw" size={22} /></span>
           <span>dogwalking<small>ЗАБОТА РЯДОМ</small></span>
         </a>
+
         <div className="sidebar-label">МЕНЮ</div>
-                <nav className="side-nav">
-          {nav.map((item) => {
-            const isSupportItem = isSupport && item.path === '/support';
-            return (
-              <NavLink key={item.path} to={item.path} className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
-                <Icon name={item.icon} />
-                <span>{item.label}</span>
-                {isSupportItem && totalSupportBadge > 0 && <i className="nav-badge">{totalSupportBadge}</i>}
-              </NavLink>
-            );
-          })}
+        <nav className="side-nav">
+          {nav.map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}
+            >
+              <Icon name={item.icon} />
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
         </nav>
+
         <div className="sidebar-bottom">
-          <button className="nav-item logout-item" onClick={() => { logout(); navigate('/login'); }}>
+          <button className="nav-item logout-item" onClick={handleLogout}>
             <Icon name="logout" />
             <span>Выйти</span>
           </button>
@@ -128,6 +110,15 @@ function DashboardLayout() {
             <strong>{roleLabel}</strong>
           </div>
           <div className="topbar-right">
+            <NotificationBell />
+            <button
+              className="notification-button"
+              onClick={handleLogout}
+              aria-label="Выйти"
+              title="Выйти"
+            >
+              <Icon name="logout" size={18} />
+            </button>
             <div className="user-chip">
               <div className="mini-avatar">{user?.name?.[0] || 'U'}</div>
               <div>
@@ -145,21 +136,6 @@ function DashboardLayout() {
   );
 }
 
-const ToastContext = createContext(null);
-export const useToast = () => useContext(ToastContext);
-
-function ToastProvider({ children }) {
-  const [toast, setToast] = useState(null);
-  const showToast = (message, type = 'success') => setToast({ message, type });
-
-  return (
-    <ToastContext.Provider value={showToast}>
-      {children}
-      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-    </ToastContext.Provider>
-  );
-}
-
 export default function App() {
   return (
     <Routes>
@@ -167,7 +143,15 @@ export default function App() {
       <Route path="/" element={<Navigate to="/login" replace />} />
 
       <Route element={<RequireAuth />}>
-        <Route element={<ToastProvider><DashboardLayout /></ToastProvider>}>
+        <Route
+          element={
+            <ToastProvider>
+              <NotificationProvider>
+                <DashboardLayout />
+              </NotificationProvider>
+            </ToastProvider>
+          }
+        >
           <Route path="/owner" element={<OwnerDashboard />} />
           <Route path="/pets" element={<MyPets />} />
           <Route path="/create-order" element={<CreateOrder />} />
@@ -178,8 +162,8 @@ export default function App() {
           <Route path="/availability" element={<PlaceholderPage />} />
           <Route path="/services" element={<PlaceholderPage />} />
           <Route path="/support" element={<StaffDashboard />} />
-          <Route path="/announcements" element={<AnnouncementsPage />} />
           <Route path="/my-support" element={<UserSupportPage />} />
+          <Route path="/announcements" element={<AnnouncementsPage />} />
           <Route path="/rules" element={<RulesPage />} />
         </Route>
       </Route>

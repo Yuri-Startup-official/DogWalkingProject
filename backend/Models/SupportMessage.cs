@@ -11,11 +11,11 @@ public class SupportMessage
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    // Кто отправил сообщение (пользователь или сотрудник поддержки)
     public int UserId { get; set; }
     public User? User { get; set; }
 
-    // К какому тикету относится сообщение
     public int SupportTicketId { get; set; }
     public SupportTicket? SupportTicket { get; set; }
+
+    public bool IsRead { get; set; } = false;
 }

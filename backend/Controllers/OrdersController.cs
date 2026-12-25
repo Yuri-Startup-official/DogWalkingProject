@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using DogWalkingApp.Api.Models;
+using DogWalkingApp.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,48 +14,41 @@ namespace DogWalkingApp.Api.Controllers;
 public class OrdersController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly NotificationService _notificationService;
 
-    public OrdersController(AppDbContext context)
+    public OrdersController(AppDbContext context, NotificationService notificationService)
     {
         _context = context;
+        _notificationService = notificationService;
     }
 
     public sealed class CreateOrderDto
     {
-        [Range(1, int.MaxValue)]
-        public int DogId { get; set; }
-
-        [Required]
-        public string ServiceType { get; set; } = "Walk";
-
+        [Range(1, int.MaxValue)] public int DogId { get; set; }
+        [Required] public string ServiceType { get; set; } = "Walk";
         public DateTimeOffset StartAt { get; set; }
         public DateTimeOffset? EndAt { get; set; }
         public int? DurationMinutes { get; set; }
-
         [Required, StringLength(100)] public string City { get; set; } = string.Empty;
         [Required, StringLength(200)] public string Street { get; set; } = string.Empty;
         [Required, StringLength(20)] public string HouseNumber { get; set; } = string.Empty;
-
-        [Required, StringLength(2000)]
-        public string Description { get; set; } = string.Empty;
+        [Required, StringLength(2000)] public string Description { get; set; } = string.Empty;
     }
 
     public sealed class CompleteOrderDto
     {
-        [StringLength(2000)]
-        public string? ReportText { get; set; }
+        [StringLength(2000)] public string? ReportText { get; set; }
     }
 
     public sealed record DogSummaryDto(int Id, string Name, string Breed, int? Age, string? PhotoBase64, string? Species);
 
     public sealed record OrderListDto(
-        int Id, string ServiceType, string Status, DateTime StartAt, DateTime? EndAt, 
-        int? DurationMinutes, string City, string Street, string HouseNumber, string Description, 
-        string? ReportText, int ApplicationCount, string? ApplicationStatus, 
+        int Id, string ServiceType, string Status, DateTime StartAt, DateTime? EndAt,
+        int? DurationMinutes, string City, string Street, string HouseNumber, string Description,
+        string? ReportText, int ApplicationCount, string? ApplicationStatus,
         DogSummaryDto? Dog,
         int OwnerId, string? OwnerName, string? OwnerPhotoBase64,
-        int? WalkerId, string? WalkerName, string? WalkerPhotoBase64
-    );
+        int? WalkerId, string? WalkerName, string? WalkerPhotoBase64);
 
     public sealed record OrderApplicationDto(int WalkerId, string WalkerName, string Status, DateTime CreatedAt, string? WalkerPhotoBase64);
 
@@ -75,7 +69,7 @@ public class OrdersController : ControllerBase
 
         var startAt = request.StartAt.UtcDateTime;
         var endAt = request.EndAt?.UtcDateTime;
-        
+
         if (startAt == default) return BadRequest("Укажите дату и время начала.");
         if (serviceType == "Walk" && (request.DurationMinutes is null or <= 0 || endAt is not null))
             return BadRequest("Для выгула укажите положительную длительность и не указывайте дату окончания.");
@@ -123,13 +117,13 @@ public class OrdersController : ControllerBase
 
         query = isOwner
             ? query.Where(order => order.OwnerId == userId)
-            : query.Where(order => order.WalkerId == userId || order.Applications.Any(application => application.WalkerId == userId));
+            : query.Where(order => order.WalkerId == userId || order.Applications.Any(a => a.WalkerId == userId));
 
         var orders = await query.OrderByDescending(order => order.StartAt).ToListAsync();
         var result = orders.Select(order => ToOrderListDto(
             order,
             revealLocation: isOwner || order.WalkerId == userId,
-            applicationStatus: order.Applications.FirstOrDefault(application => application.WalkerId == userId)?.Status));
+            applicationStatus: order.Applications.FirstOrDefault(a => a.WalkerId == userId)?.Status));
 
         return Ok(result);
     }
@@ -152,7 +146,7 @@ public class OrdersController : ControllerBase
         return Ok(orders.Select(order => ToOrderListDto(
             order,
             revealLocation: false,
-            applicationStatus: order.Applications.FirstOrDefault(application => application.WalkerId == walkerId)?.Status)));
+            applicationStatus: order.Applications.FirstOrDefault(a => a.WalkerId == walkerId)?.Status)));
     }
 
     [Authorize(Roles = "Walker")]
@@ -181,6 +175,14 @@ public class OrdersController : ControllerBase
             return Conflict("Вы уже откликнулись на этот заказ.");
         }
 
+        var walkerName = User.FindFirstValue(ClaimTypes.Name) ?? "Исполнитель";
+        await _notificationService.SendAsync(
+            order.OwnerId,
+            "application",
+            "Новый отклик",
+            $"{walkerName} откликнулся на заказ №{orderId}",
+            "/orders");
+
         return Ok(new { orderId, application.Status, application.CreatedAt });
     }
 
@@ -202,8 +204,7 @@ public class OrdersController : ControllerBase
                 application.Walker!.Name,
                 application.Status,
                 application.CreatedAt,
-                application.Walker!.PhotoBase64
-            ))
+                application.Walker!.PhotoBase64))
             .ToListAsync();
 
         return Ok(applications);
@@ -218,12 +219,12 @@ public class OrdersController : ControllerBase
         var order = await _context.Orders
             .FromSqlInterpolated($"SELECT * FROM \"Orders\" WHERE \"Id\" = {orderId} FOR UPDATE")
             .FirstOrDefaultAsync();
-            
+
         if (order is null || order.OwnerId != ownerId) return NotFound("Заказ не найден.");
         if (order.Status != "Pending") return Conflict("Заказ уже назначен, отменён или недоступен.");
 
-        var hasPendingApplication = await _context.OrderApplications.AnyAsync(application =>
-            application.OrderId == orderId && application.WalkerId == walkerId && application.Status == "Pending");
+        var hasPendingApplication = await _context.OrderApplications.AnyAsync(a =>
+            a.OrderId == orderId && a.WalkerId == walkerId && a.Status == "Pending");
         if (!hasPendingApplication) return BadRequest("У этого исполнителя нет активного отклика на заказ.");
 
         order.WalkerId = walkerId;
@@ -231,12 +232,20 @@ public class OrdersController : ControllerBase
         await _context.SaveChangesAsync();
 
         await _context.OrderApplications
-            .Where(application => application.OrderId == orderId && application.Status == "Pending")
+            .Where(a => a.OrderId == orderId && a.Status == "Pending")
             .ExecuteUpdateAsync(setters => setters.SetProperty(
-                application => application.Status,
-                application => application.WalkerId == walkerId ? "Accepted" : "Rejected"));
+                a => a.Status,
+                a => a.WalkerId == walkerId ? "Accepted" : "Rejected"));
 
         await transaction.CommitAsync();
+
+        await _notificationService.SendAsync(
+            walkerId,
+            "assignment",
+            "Вы назначены исполнителем",
+            $"Вас назначили исполнителем заказа №{orderId}",
+            "/orders");
+
         return NoContent();
     }
 
@@ -245,11 +254,21 @@ public class OrdersController : ControllerBase
     public async Task<IActionResult> StartOrder(int orderId)
     {
         var walkerId = CurrentUserId;
-        var updated = await _context.Orders
-            .Where(order => order.Id == orderId && order.WalkerId == walkerId && order.Status == "Assigned")
-            .ExecuteUpdateAsync(setters => setters.SetProperty(order => order.Status, "InProgress"));
+        var order = await _context.Orders
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.WalkerId == walkerId && o.Status == "Assigned");
+        if (order == null) return Conflict("Начать можно только назначенный вам заказ.");
 
-        return updated == 1 ? NoContent() : Conflict("Начать можно только назначенный вам заказ.");
+        order.Status = "InProgress";
+        await _context.SaveChangesAsync();
+
+        await _notificationService.SendAsync(
+            order.OwnerId,
+            "status",
+            "Заказ начат",
+            $"Исполнитель начал заказ №{orderId}",
+            "/orders");
+
+        return NoContent();
     }
 
     [Authorize(Roles = "Walker")]
@@ -266,66 +285,84 @@ public class OrdersController : ControllerBase
         order.ReportText = request.ReportText?.Trim();
         await _context.SaveChangesAsync();
 
+        await _notificationService.SendAsync(
+            order.OwnerId,
+            "status",
+            "Заказ завершён",
+            $"Заказ №{orderId} завершён исполнителем",
+            "/orders");
+
         return NoContent();
     }
 
-    // НОВЫЙ ЭНДПОИНТ: история сообщений чата по заказу
     [Authorize(Roles = "Owner,Walker")]
     [HttpGet("{orderId:int}/messages")]
     public async Task<IActionResult> GetOrderMessages(int orderId)
     {
         var userId = CurrentUserId;
-
         var order = await _context.Orders
             .AsNoTracking()
             .FirstOrDefaultAsync(o => o.Id == orderId && (o.OwnerId == userId || o.WalkerId == userId));
-
-        if (order == null)
-            return StatusCode(403, "Вы не являетесь участником этого заказа.");
+        if (order == null) return StatusCode(403, "Вы не являетесь участником этого заказа.");
 
         var messages = await _context.OrderMessages
             .AsNoTracking()
             .Where(m => m.OrderId == orderId)
             .OrderBy(m => m.CreatedAt)
-            .Select(m => new
-            {
-                m.Id,
-                m.SenderId,
-                m.Text,
-                m.CreatedAt
-            })
+            .Select(m => new { m.Id, m.SenderId, m.Text, m.CreatedAt })
             .ToListAsync();
 
         return Ok(messages);
     }
 
-    [Authorize(Roles = "Owner,Walker")] 
+    [Authorize(Roles = "Owner,Walker")]
     [HttpPut("{orderId:int}/cancel")]
     public async Task<IActionResult> CancelOrder(int orderId)
     {
         var userId = CurrentUserId;
         var isOwner = User.IsInRole("Owner");
         var order = await _context.Orders.FirstOrDefaultAsync(o => o.Id == orderId);
-        
         if (order == null) return NotFound("Заказ не найден.");
+
+        int? walkerIdBeforeCancel = order.WalkerId;
 
         if (isOwner)
         {
             if (order.OwnerId != userId) return Forbid();
-            if (order.Status == "Completed" || order.Status == "Cancelled") 
+            if (order.Status == "Completed" || order.Status == "Cancelled")
                 return BadRequest("Нельзя отменить завершенный заказ.");
             order.Status = "Cancelled";
         }
         else
         {
             if (order.WalkerId != userId) return Forbid();
-            if (order.Status != "Assigned" && order.Status != "InProgress") 
+            if (order.Status != "Assigned" && order.Status != "InProgress")
                 return BadRequest("Вы не можете отменить этот заказ.");
             order.WalkerId = null;
-            order.Status = "Pending"; 
+            order.Status = "Pending";
         }
-        
+
         await _context.SaveChangesAsync();
+
+        if (isOwner && walkerIdBeforeCancel.HasValue)
+        {
+            await _notificationService.SendAsync(
+                walkerIdBeforeCancel.Value,
+                "status",
+                "Заказ отменён",
+                $"Владелец отменил заказ №{orderId}",
+                "/orders");
+        }
+        else if (!isOwner)
+        {
+            await _notificationService.SendAsync(
+                order.OwnerId,
+                "status",
+                "Исполнитель отказался",
+                $"Исполнитель отказался от заказа №{orderId}",
+                "/orders");
+        }
+
         return NoContent();
     }
 
@@ -345,27 +382,20 @@ public class OrdersController : ControllerBase
             order.HouseNumber,
             order.Description,
             order.ReportText,
-            order.Applications.Count(application => application.Status == "Pending"),
+            order.Applications.Count(a => a.Status == "Pending"),
             applicationStatus,
-            
             order.Dog is null ? null : new DogSummaryDto(
-                order.Dog.Id, 
-                order.Dog.Name, 
-                order.Dog.Breed ?? "Не указана", 
+                order.Dog.Id,
+                order.Dog.Name,
+                order.Dog.Breed ?? "Не указана",
                 order.Dog.BirthDate.HasValue ? DateTime.UtcNow.Year - order.Dog.BirthDate.Value.Year : null,
                 order.Dog.PhotoBase64,
-                order.Dog.Species
-            ),
-            
-            // Владелец
-            order.OwnerId, 
+                order.Dog.Species),
+            order.OwnerId,
             order.Owner?.Name,
             order.Owner?.PhotoBase64,
-            
-            // Выгульщик
-            order.WalkerId, 
+            order.WalkerId,
             order.Walker?.Name,
-            order.Walker?.PhotoBase64
-        );
+            order.Walker?.PhotoBase64);
     }
 }

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.ComponentModel.DataAnnotations;
 using DogWalkingApp.Api.Models;
+using DogWalkingApp.Api.Services;
 
 namespace DogWalkingApp.Api.Controllers;
 
@@ -13,7 +14,13 @@ namespace DogWalkingApp.Api.Controllers;
 public class SupportController : ControllerBase
 {
     private readonly AppDbContext _context;
-    public SupportController(AppDbContext context) { _context = context; }
+    private readonly NotificationService _notificationService;
+
+    public SupportController(AppDbContext context, NotificationService notificationService)
+    {
+        _context = context;
+        _notificationService = notificationService;
+    }
 
     public class CreateTicketDto
     {
@@ -55,14 +62,37 @@ public class SupportController : ControllerBase
 
         _context.SupportTickets.Add(ticket);
         await _context.SaveChangesAsync();
+
+        // Первое сообщение обращения сохраняем в историю
+        _context.SupportMessages.Add(new SupportMessage
+        {
+            SupportTicketId = ticket.Id,
+            UserId = CurrentUserId,
+            Text = dto.Message,
+            CreatedAt = ticket.CreatedAt,
+            IsRead = false
+        });
+        await _context.SaveChangesAsync();
+
+        var staffIds = await _context.Users
+            .Where(u => (u.Role == "Support" || u.Role == "Admin") && u.Id != CurrentUserId)
+            .Select(u => u.Id)
+            .ToListAsync();
+
+        foreach (var id in staffIds)
+            await _notificationService.SendAsync(id, "support", "Новое обращение", dto.Subject, "/support");
+
         return Ok(new { message = "Обращение создано", ticketId = ticket.Id });
     }
 
     [HttpGet("tickets")]
     public async Task<IActionResult> GetTickets()
     {
+        var userId = CurrentUserId;
+        var isSupport = IsSupport;
+
         var query = _context.SupportTickets.AsQueryable();
-        if (!IsSupport) query = query.Where(t => t.UserId == CurrentUserId);
+        if (!isSupport) query = query.Where(t => t.UserId == userId);
 
         var tickets = await query
             .OrderByDescending(t => t.CreatedAt)
@@ -75,7 +105,11 @@ public class SupportController : ControllerBase
                 t.Status,
                 t.CreatedAt,
                 UserName = t.User != null ? t.User.Name : "Пользователь",
-                UserPhoto = t.User != null ? t.User.PhotoBase64 : null
+                UserPhoto = t.User != null ? t.User.PhotoBase64 : null,
+                UnreadCount = _context.SupportMessages.Count(m =>
+                    m.SupportTicketId == t.Id &&
+                    m.UserId != userId &&
+                    !m.IsRead)
             })
             .ToListAsync();
 
@@ -92,8 +126,17 @@ public class SupportController : ControllerBase
     [HttpGet("tickets/{ticketId:int}/messages")]
     public async Task<IActionResult> GetMessages(int ticketId)
     {
-        var ticket = await _context.SupportTickets.FirstOrDefaultAsync(t => t.Id == ticketId && (IsSupport || t.UserId == CurrentUserId));
+        var ticket = await _context.SupportTickets
+            .Include(t => t.User)
+            .FirstOrDefaultAsync(t => t.Id == ticketId && (IsSupport || t.UserId == CurrentUserId));
         if (ticket == null) return NotFound("Тикет не найден.");
+
+        var currentUserId = CurrentUserId;
+
+        // Помечаем входящие сообщения прочитанными
+        await _context.SupportMessages
+            .Where(m => m.SupportTicketId == ticketId && m.UserId != currentUserId && !m.IsRead)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsRead, true));
 
         var messages = await _context.SupportMessages
             .Where(m => m.SupportTicketId == ticketId)
@@ -111,30 +154,66 @@ public class SupportController : ControllerBase
             })
             .ToListAsync();
 
+        // Fallback для старых тикетов без сохранённых сообщений
+        if (messages.Count == 0 && !string.IsNullOrWhiteSpace(ticket.Message))
+        {
+            messages.Add(new
+            {
+                Id = 0,
+                Text = ticket.Message,
+                CreatedAt = ticket.CreatedAt,
+                UserId = ticket.UserId,
+                UserName = ticket.User?.Name ?? "Пользователь",
+                UserPhoto = ticket.User?.PhotoBase64,
+                IsSupportMessage = false
+            });
+        }
+
         return Ok(messages);
     }
 
     [HttpPost("tickets/{ticketId:int}/messages")]
     public async Task<IActionResult> SendMessage(int ticketId, [FromBody] SendMessageDto dto)
     {
-        var ticket = await _context.SupportTickets.FirstOrDefaultAsync(t => t.Id == ticketId && (IsSupport || t.UserId == CurrentUserId));
+        var ticket = await _context.SupportTickets
+            .FirstOrDefaultAsync(t => t.Id == ticketId && (IsSupport || t.UserId == CurrentUserId));
         if (ticket == null) return NotFound("Тикет не найден.");
 
         var message = new SupportMessage
         {
             Text = dto.Text,
             UserId = CurrentUserId,
-            SupportTicketId = ticketId
+            SupportTicketId = ticketId,
+            IsRead = false
         };
 
         _context.SupportMessages.Add(message);
 
         if (IsSupport && ticket.Status == "New")
-        {
             ticket.Status = "InProgress";
-        }
 
         await _context.SaveChangesAsync();
+
+        if (IsSupport)
+        {
+            await _notificationService.SendAsync(
+                ticket.UserId,
+                "support",
+                "Ответ поддержки",
+                $"Обращение «{ticket.Subject}»",
+                "/my-support");
+        }
+        else
+        {
+            var staffIds = await _context.Users
+                .Where(u => (u.Role == "Support" || u.Role == "Admin") && u.Id != CurrentUserId)
+                .Select(u => u.Id)
+                .ToListAsync();
+
+            foreach (var id in staffIds)
+                await _notificationService.SendAsync(id, "support", "Новое сообщение в обращении", $"«{ticket.Subject}»", "/support");
+        }
+
         return Ok(new { message = "Сообщение отправлено" });
     }
 
@@ -144,15 +223,20 @@ public class SupportController : ControllerBase
     {
         var allowedStatuses = new[] { "New", "InProgress", "Closed" };
         if (!allowedStatuses.Contains(dto.Status))
-        {
             return BadRequest("Недопустимый статус. Разрешены: New, InProgress, Closed.");
-        }
 
         var ticket = await _context.SupportTickets.FindAsync(id);
         if (ticket == null) return NotFound("Тикет не найден.");
 
         ticket.Status = dto.Status;
         await _context.SaveChangesAsync();
+
+        await _notificationService.SendAsync(
+            ticket.UserId,
+            "support",
+            "Статус обращения изменён",
+            $"Обращение «{ticket.Subject}»: {dto.Status}",
+            "/my-support");
 
         return Ok(new { message = "Статус обновлен", status = ticket.Status });
     }

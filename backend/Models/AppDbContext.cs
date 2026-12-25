@@ -18,6 +18,7 @@ public class AppDbContext : DbContext
     public DbSet<Announcement> Announcements { get; set; }
     public DbSet<Warning> Warnings { get; set; }
     public DbSet<OrderMessage> OrderMessages { get; set; }
+    public DbSet<Notification> Notifications { get; set; }
     protected override void OnModelCreating(ModelBuilder modelBuilder)
 
     
@@ -33,6 +34,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Order>().Property(o => o.HouseNumber).HasMaxLength(10);
         modelBuilder.Entity<Order>().Property(o => o.Description).HasMaxLength(2000);
         modelBuilder.Entity<Announcement>().Property(a => a.Category).HasMaxLength(30);
+        modelBuilder.Entity<Notification>().HasIndex(n => new { n.UserId, n.IsRead, n.CreatedAt });
         
         // Настройка связей для Warning
         modelBuilder.Entity<Warning>()

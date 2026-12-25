@@ -14,7 +14,13 @@ namespace DogWalkingApp.Api.Controllers;
 public class AnnouncementsController : ControllerBase
 {
     private readonly AppDbContext _context;
-    public AnnouncementsController(AppDbContext context) { _context = context; }
+    private readonly NotificationService _notificationService;
+
+    public AnnouncementsController(AppDbContext context, NotificationService notificationService)
+    {
+        _context = context;
+        _notificationService = notificationService;
+    }
 
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool IsModerator => User.IsInRole("Support") || User.IsInRole("Admin");
@@ -57,6 +63,9 @@ public class AnnouncementsController : ControllerBase
 
         _context.Announcements.Add(announcement);
         await _context.SaveChangesAsync();
+
+        await NotifyStaffAsync("Новое объявление на модерации", title, "/support");
+
         return Ok(new { message = "Объявление отправлено на модерацию!", id = announcement.Id });
     }
 
@@ -95,7 +104,11 @@ public class AnnouncementsController : ControllerBase
             announcement.ImageUrls = newUrls;
         }
 
-        if (!IsModerator) announcement.Status = "Pending";
+        if (!IsModerator)
+        {
+            announcement.Status = "Pending";
+            await NotifyStaffAsync("Объявление отправлено на модерацию", title, "/support");
+        }
 
         await _context.SaveChangesAsync();
         return Ok(new { message = "Объявление обновлено!" });
@@ -149,28 +162,20 @@ public class AnnouncementsController : ControllerBase
         var query = baseQuery;
 
         if (!string.IsNullOrWhiteSpace(city))
-        {
             query = query.Where(a => a.City == city);
-        }
 
         var categoryCounts = new Dictionary<string, int>();
         categoryCounts["all"] = await query.CountAsync();
         foreach (var c in AllowedCategories)
-        {
             categoryCounts[c] = await query.CountAsync(a => a.Category == c);
-        }
 
         if (!string.IsNullOrWhiteSpace(category) && AllowedCategories.Contains(category))
-        {
             query = query.Where(a => a.Category == category);
-        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.ToLower();
-            query = query.Where(a =>
-                a.Title.ToLower().Contains(s) ||
-                a.Content.ToLower().Contains(s));
+            query = query.Where(a => a.Title.ToLower().Contains(s) || a.Content.ToLower().Contains(s));
         }
 
         var total = await query.CountAsync();
@@ -199,16 +204,7 @@ public class AnnouncementsController : ControllerBase
             })
             .ToListAsync();
 
-        return Ok(new
-        {
-            items,
-            total,
-            page,
-            pageSize,
-            categoryCounts,
-            pendingCount,
-            cities
-        });
+        return Ok(new { items, total, page, pageSize, categoryCounts, pendingCount, cities });
     }
 
     [Authorize(Roles = "Support,Admin")]
@@ -231,6 +227,15 @@ public class AnnouncementsController : ControllerBase
         else return BadRequest("Неизвестное действие. Используйте 'approve' или 'reject'.");
 
         await _context.SaveChangesAsync();
+
+        var statusText = announcement.Status == "Approved" ? "одобрено" : "отклонено";
+        await _notificationService.SendAsync(
+            announcement.AuthorId,
+            "moderation",
+            $"Объявление {statusText}",
+            $"Ваше объявление «{announcement.Title}» {statusText}",
+            "/announcements");
+
         return Ok(new { message = $"Объявление {announcement.Status}" });
     }
 
@@ -292,5 +297,16 @@ public class AnnouncementsController : ControllerBase
             try { if (System.IO.File.Exists(filePath)) System.IO.File.Delete(filePath); }
             catch { }
         }
+    }
+
+    private async Task NotifyStaffAsync(string title, string message, string link)
+    {
+        var staffIds = await _context.Users
+            .Where(u => (u.Role == "Support" || u.Role == "Admin") && u.Id != CurrentUserId)
+            .Select(u => u.Id)
+            .ToListAsync();
+
+        foreach (var id in staffIds)
+            await _notificationService.SendAsync(id, "moderation", title, message, link);
     }
 }

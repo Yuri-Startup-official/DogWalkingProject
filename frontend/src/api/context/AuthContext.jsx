@@ -12,7 +12,7 @@ export function AuthProvider({ children }) {
       try {
         const res = await apiClient.get('/Users/me');
         setUser(res.data);
-        localStorage.setItem('authUser', JSON.stringify(res.data)); // Дублируем для быстрого отображения
+        localStorage.setItem('authUser', JSON.stringify(res.data));
       } catch (err) {
         setUser(null);
         localStorage.removeItem('authUser');
@@ -24,13 +24,13 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback((userData) => {
-    localStorage.setItem('authUser', JSON.stringify(userData)); // Сохраняем юзера для UI
+    localStorage.setItem('authUser', JSON.stringify(userData));
     setUser(userData);
   }, []);
 
   const logout = useCallback(async () => {
     try {
-      await apiClient.post('/Users/logout'); 
+      await apiClient.post('/Users/logout');
     } catch (err) {
       console.error('Ошибка при выходе', err);
     } finally {
