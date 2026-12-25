@@ -12,15 +12,18 @@ export default function UserSupportPage() {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const showToast = useToast();
 
-  const fetchTickets = async () => {
+  const fetchTickets = async (silent = false) => {
     try {
-      setIsLoading(true);
+      if (!silent) setIsLoading(true);
       const { data } = await apiClient.get('/Support/tickets');
       setTickets(data);
+
+      // Обновляем выбранный тикет, чтобы не тащить старый объект
+      setSelectedTicket(prev => prev ? (data.find(t => t.id === prev.id) || prev) : null);
     } catch {
       showToast('Не удалось загрузить обращения', 'error');
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
@@ -42,7 +45,7 @@ export default function UserSupportPage() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">ПОДДЕРЖКА</p>
-          <h1>Обращения в поддержку</h1>
+          <h1>Обращения в службу поддержки</h1>
           <p className="page-subtitle">Задайте вопрос или опишите проблему — мы ответим в чате.</p>
         </div>
         <button className="button button-primary" onClick={() => setIsModalOpen(true)}>
@@ -50,7 +53,7 @@ export default function UserSupportPage() {
         </button>
       </div>
 
-      {isLoading ? (
+      {isLoading && tickets.length === 0 ? (
         <div style={{ padding: '40px', textAlign: 'center' }}>Загрузка...</div>
       ) : tickets.length === 0 ? (
         <div className="placeholder-card">
@@ -72,10 +75,22 @@ export default function UserSupportPage() {
                   padding: '10px',
                   cursor: 'pointer',
                   borderBottom: '1px solid #eee',
-                  background: selectedTicket?.id === t.id ? '#f0f7f2' : 'transparent'
+                  background: selectedTicket?.id === t.id
+                    ? '#f0f7f2'
+                    : t.unreadCount > 0
+                      ? '#e3f2e7'
+                      : 'transparent',
+                  borderLeft: t.unreadCount > 0 ? '3px solid var(--green)' : '3px solid transparent'
                 }}
               >
-                <strong style={{ display: 'block', fontSize: '13px' }}>{t.subject}</strong>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <strong style={{ display: 'block', fontSize: '13px' }}>{t.subject}</strong>
+                  {t.unreadCount > 0 && (
+                    <span className="nav-badge" style={{ background: 'var(--green)', color: '#fff' }}>
+                      {t.unreadCount}
+                    </span>
+                  )}
+                </div>
                 <span style={{ fontSize: '11px', color: '#888' }}>
                   {new Date(t.createdAt).toLocaleString('ru-RU')} · {statusText(t.status)}
                 </span>
@@ -92,7 +107,10 @@ export default function UserSupportPage() {
                     Статус: {statusText(selectedTicket.status)}
                   </span>
                 </div>
-                <TicketChat ticketId={selectedTicket.id} />
+                <TicketChat
+                  ticketId={selectedTicket.id}
+                  onRead={() => fetchTickets(true)}
+                />
               </>
             ) : (
               <div style={{ textAlign: 'center', color: '#888', padding: '30px' }}>

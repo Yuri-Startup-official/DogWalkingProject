@@ -4,6 +4,8 @@ import apiClient from '../api/client';
 import { useAuth } from '../api/context/AuthContext';
 import { useToast } from '../App';
 import { Icon } from '../components/Icon';
+import { getCategory } from '../constants/announcementCategories';
+import { UserProfileModal } from '../components/UserProfileModal';
 
 export default function StaffDashboard() {
   const { user } = useAuth();
@@ -16,38 +18,50 @@ export default function StaffDashboard() {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
-  const [filter, setFilter] = useState('All'); // 'All', 'New', 'InProgress', 'Closed'
+  const [filter, setFilter] = useState('All');
 
   // Объявления
   const [announcements, setAnnouncements] = useState([]);
+  const [pendingCount, setPendingCount] = useState(0);
 
   // Пользователи
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
-  
-  // Pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 5; // сколько тикетов показывать на одной странице
+  const [viewUser, setViewUser] = useState(null);
 
   const fetchTickets = async () => {
     try {
       const { data } = await apiClient.get('/Support/tickets');
       setTickets(data);
-    } catch { showToast('Ошибка загрузки тикетов', 'error'); }
+    } catch {
+      showToast('Ошибка загрузки тикетов', 'error');
+    }
+  };
+
+  const fetchPendingCount = async () => {
+    try {
+      const { data } = await apiClient.get('/Announcements/pending-count');
+      setPendingCount(data.count || 0);
+    } catch {}
   };
 
   const fetchAnnouncements = async () => {
     try {
-      const { data } = await apiClient.get('/Announcements');
-      setAnnouncements(data);
-    } catch { showToast('Ошибка загрузки объявлений', 'error'); }
+      const { data } = await apiClient.get('/Announcements', { params: { pageSize: 50 } });
+      setAnnouncements(data.items || []);
+      if (typeof data.pendingCount === 'number') setPendingCount(data.pendingCount);
+    } catch {
+      showToast('Ошибка загрузки объявлений', 'error');
+    }
   };
 
   const fetchUsers = async () => {
     try {
       const { data } = await apiClient.get(`/Users/staff/list?search=${encodeURIComponent(search)}`);
       setUsers(data);
-    } catch { showToast('Ошибка загрузки пользователей', 'error'); }
+    } catch {
+      showToast('Ошибка загрузки пользователей', 'error');
+    }
   };
 
   useEffect(() => {
@@ -56,12 +70,23 @@ export default function StaffDashboard() {
     if (tab === 'users') fetchUsers();
   }, [tab]);
 
+  useEffect(() => {
+    if (!isStaff) return;
+    fetchPendingCount();
+    const id = setInterval(fetchPendingCount, 30000);
+    return () => clearInterval(id);
+  }, [isStaff]);
+
   const openTicket = async (ticket) => {
     setSelectedTicket(ticket);
     try {
       const { data } = await apiClient.get(`/Support/tickets/${ticket.id}/messages`);
       setMessages(data);
-    } catch { showToast('Ошибка загрузки сообщений', 'error'); }
+      // Обновляем список, чтобы сбросить счётчик непрочитанных у открытого тикета
+      fetchTickets();
+    } catch {
+      showToast('Ошибка загрузки сообщений', 'error');
+    }
   };
 
   const sendMessage = async (e) => {
@@ -72,24 +97,32 @@ export default function StaffDashboard() {
       setNewMessage('');
       const { data } = await apiClient.get(`/Support/tickets/${selectedTicket.id}/messages`);
       setMessages(data);
-    } catch { showToast('Ошибка отправки', 'error'); }
+      fetchTickets();
+    } catch {
+      showToast('Ошибка отправки', 'error');
+    }
   };
 
   const updateTicketStatus = async (status) => {
     if (!selectedTicket) return;
     try {
-      await apiClient.put(`/Support/tickets/${selectedTicket.id}/status`, { status });
-      showToast('Статус обновлен');
+      await apiClient.patch(`/Support/tickets/${selectedTicket.id}/status`, { status });
+      showToast('Статус обновлён');
       fetchTickets();
-    } catch { showToast('Ошибка смены статуса', 'error'); }
+    } catch {
+      showToast('Ошибка смены статуса', 'error');
+    }
   };
 
   const moderate = async (id, action) => {
     try {
       await apiClient.put(`/Announcements/${id}/moderate`, { action });
-      showToast('Готово');
+      showToast(action === 'approve' ? 'Объявление одобрено' : 'Объявление отклонено');
       fetchAnnouncements();
-    } catch { showToast('Ошибка модерации', 'error'); }
+      fetchPendingCount();
+    } catch {
+      showToast('Ошибка модерации', 'error');
+    }
   };
 
   const warnUser = async (id) => {
@@ -99,7 +132,9 @@ export default function StaffDashboard() {
       await apiClient.post(`/Users/${id}/warn`, { message });
       showToast('Предупреждение отправлено');
       fetchUsers();
-    } catch { showToast('Ошибка', 'error'); }
+    } catch {
+      showToast('Ошибка', 'error');
+    }
   };
 
   const blockUser = async (id) => {
@@ -109,29 +144,23 @@ export default function StaffDashboard() {
       await apiClient.post(`/Users/${id}/block`, { reason });
       showToast('Пользователь заблокирован');
       fetchUsers();
-    } catch { showToast('Ошибка', 'error'); }
+    } catch {
+      showToast('Ошибка', 'error');
+    }
   };
 
   const unblockUser = async (id) => {
     try {
       await apiClient.post(`/Users/${id}/unblock`);
-      showToast('Разблокирован');
+      showToast('Пользователь разблокирован');
       fetchUsers();
-    } catch { showToast('Ошибка', 'error'); }
+    } catch {
+      showToast('Ошибка', 'error');
+    }
   };
 
-  const filteredTickets = tickets.filter(t => {
-    if (filter === 'All') return true;
-    return t.status === filter;
-  });
+  const filteredTickets = tickets.filter(t => filter === 'All' || t.status === filter);
 
-  // Пагинация
-  const totalPages = Math.max(1, Math.ceil(filteredTickets.length / pageSize));
-  const paginatedTickets = filteredTickets.slice(
-      (currentPage - 1) * pageSize,
-      currentPage * pageSize
-  );
-  
   if (!isStaff) return <Navigate to="/" replace />;
 
   return (
@@ -143,7 +172,6 @@ export default function StaffDashboard() {
         </div>
       </div>
 
-      {/* Вкладки */}
       <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
         {['tickets', 'announcements', 'users'].map(t => (
           <button key={t} onClick={() => setTab(t)}
@@ -153,64 +181,62 @@ export default function StaffDashboard() {
         ))}
       </div>
 
-      {/* ТИКЕТЫ */}
       {tab === 'tickets' && (
         <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '20px' }}>
           <div>
-          <div style={{ display: 'flex', gap: '6px', marginBottom: '10px', flexWrap: 'wrap' }}>
-            {[
-              { key: 'All', label: 'Все' },
-              { key: 'New', label: 'Новые' },
-              { key: 'InProgress', label: 'В работе' },
-              { key: 'Closed', label: 'Закрытые' }
-            ].map(btn => (
+            <div style={{ display: 'flex', gap: '6px', marginBottom: '10px', flexWrap: 'wrap' }}>
+              {[
+                { key: 'All', label: 'Все' },
+                { key: 'New', label: 'Новые' },
+                { key: 'InProgress', label: 'В работе' },
+                { key: 'Closed', label: 'Закрытые' }
+              ].map(btn => (
                 <button
-                    key={btn.key}
-                    onClick={() => { setFilter(btn.key); setCurrentPage(1); }}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '12px',
-                      border: '1px solid #ddd',
-                      background: filter === btn.key ? '#5d9468' : '#fff',
-                      color: filter === btn.key ? '#fff' : '#333',
-                      cursor: 'pointer',
-                      fontSize: '12px'
-                    }}
+                  key={btn.key}
+                  onClick={() => setFilter(btn.key)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '12px',
+                    border: '1px solid #ddd',
+                    background: filter === btn.key ? '#5d9468' : '#fff',
+                    color: filter === btn.key ? '#fff' : '#333',
+                    cursor: 'pointer',
+                    fontSize: '12px'
+                  }}
                 >
                   {btn.label}
                 </button>
-            ))}
-          </div>
-          <div className="table-card" style={{ padding: '10px' }}>
-            {paginatedTickets.map(t => (
-              <div key={t.id} onClick={() => openTicket(t)}
-                style={{ padding: '10px', cursor: 'pointer', borderBottom: '1px solid #eee', background: selectedTicket?.id === t.id ? '#f0f7f2' : 'transparent' }}>
-                <strong style={{ display: 'block', fontSize: '13px' }}>{t.subject}</strong>
-                <span style={{ fontSize: '11px', color: '#888' }}>{t.userName} · {t.status}</span>
-              </div>
-            ))}
-          </div>
-            {totalPages > 1 && (
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', marginTop: '10px' }}>
-                  <button
-                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                      disabled={currentPage === 1}
-                      style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #ddd', background: currentPage === 1 ? '#f5f5f5' : '#fff', cursor: currentPage === 1 ? 'not-allowed' : 'pointer' }}
-                  >
-                    ←
-                  </button>
-                  <span style={{ fontSize: '12px', color: '#666' }}>
-      {currentPage} / {totalPages}
-    </span>
-                  <button
-                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                      disabled={currentPage === totalPages}
-                      style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #ddd', background: currentPage === totalPages ? '#f5f5f5' : '#fff', cursor: currentPage === totalPages ? 'not-allowed' : 'pointer' }}
-                  >
-                    →
-                  </button>
+              ))}
+            </div>
+            <div className="table-card" style={{ padding: '10px' }}>
+              {filteredTickets.map(t => (
+                <div
+                  key={t.id}
+                  onClick={() => openTicket(t)}
+                  style={{
+                    padding: '10px',
+                    cursor: 'pointer',
+                    borderBottom: '1px solid #eee',
+                    background: selectedTicket?.id === t.id
+                      ? '#f0f7f2'
+                      : t.unreadCount > 0
+                        ? '#e3f2e7'
+                        : 'transparent',
+                    borderLeft: t.unreadCount > 0 ? '3px solid var(--green)' : '3px solid transparent'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                    <strong style={{ display: 'block', fontSize: '13px' }}>{t.subject}</strong>
+                    {t.unreadCount > 0 && (
+                      <span className="nav-badge" style={{ background: 'var(--green)', color: '#fff' }}>
+                        {t.unreadCount}
+                      </span>
+                    )}
+                  </div>
+                  <span style={{ fontSize: '11px', color: '#888' }}>{t.userName} · {t.status}</span>
                 </div>
-            )}
+              ))}
+            </div>
           </div>
           <div className="table-card" style={{ padding: '20px' }}>
             {selectedTicket ? (
@@ -225,7 +251,11 @@ export default function StaffDashboard() {
                 <div style={{ maxHeight: '300px', overflowY: 'auto', background: '#f9f9f9', padding: '10px', borderRadius: '8px', marginBottom: '15px' }}>
                   {messages.map(m => (
                     <div key={m.id} style={{ marginBottom: '10px', textAlign: m.isSupportMessage ? 'right' : 'left' }}>
-                      <div style={{ display: 'inline-block', padding: '8px 12px', borderRadius: '12px', background: m.isSupportMessage ? 'var(--green)' : '#fff', color: m.isSupportMessage ? '#fff' : '#333', fontSize: '13px' }}>
+                      <div style={{
+                        display: 'inline-block', padding: '8px 12px', borderRadius: '12px',
+                        background: m.isSupportMessage ? 'var(--green)' : '#fff',
+                        color: m.isSupportMessage ? '#fff' : '#333', fontSize: '13px'
+                      }}>
                         {m.text}
                       </div>
                       <div style={{ fontSize: '10px', color: '#888' }}>{m.userName}</div>
@@ -242,7 +272,6 @@ export default function StaffDashboard() {
         </div>
       )}
 
-      {/* ОБЪЯВЛЕНИЯ */}
       {tab === 'announcements' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
           {announcements.map(a => (
@@ -262,7 +291,6 @@ export default function StaffDashboard() {
         </div>
       )}
 
-      {/* ПОЛЬЗОВАТЕЛИ */}
       {tab === 'users' && (
         <div>
           <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
@@ -291,6 +319,8 @@ export default function StaffDashboard() {
           </div>
         </div>
       )}
+
+      {viewUser && <UserProfileModal userId={viewUser} onClose={() => setViewUser(null)} />}
     </div>
   );
 }
